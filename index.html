@@ -10,7 +10,7 @@
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#0b0710">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Beat 'Em Up 0.2 - Ragdoll + Jiggle Prototype</title>
+<title>Beat 'Em Up 0.4 - Ragdoll + Jiggle Prototype</title>
 <style>
   html,body{margin:0;padding:0;width:100%;height:100%;background:#0b0710;overflow:hidden;position:fixed;inset:0;touch-action:none;
     -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
@@ -36,6 +36,18 @@
   #bP{left:0;bottom:0;background:rgba(255,140,100,.26)}
   #bK{right:0;bottom:0;background:rgba(120,170,255,.26)}
   #bR2{right:calc(var(--sar) + 10px);top:calc(var(--sat) + 62px);width:44px;height:44px;font-size:15px;background:rgba(255,255,255,.1)}
+  #bP2,#bK2{right:calc(var(--sar) + 10px);width:44px;height:44px;font-size:13px}
+  #bP2{top:calc(var(--sat) + 112px);background:rgba(255,140,100,.2)}
+  #bK2{top:calc(var(--sat) + 162px);background:rgba(120,170,255,.2)}
+  #bM{right:calc(var(--sar) + 10px);top:calc(var(--sat) + 212px);width:44px;height:44px;font-size:11px;background:rgba(255,230,120,.18)}
+  /* move pad: 6 punches + 6 kicks, switchable between set A and set B */
+  #mv{position:absolute;display:none;left:50%;transform:translateX(-50%);bottom:var(--mvb,200px);width:var(--mvw,360px);
+    grid-template-columns:repeat(7,1fr);gap:5px;pointer-events:none}
+  #mv.open{display:grid}
+  #mv .btn{position:relative;width:auto;height:var(--mvh,38px);border-radius:10px;font-size:calc(var(--mvh)*.29);letter-spacing:-.02em;padding:0}
+  #mv .mp{background:rgba(255,140,100,.30)}
+  #mv .mk{background:rgba(120,170,255,.30)}
+  #mv #bSet{grid-row:1/3;grid-column:1;height:auto;background:rgba(255,230,120,.28);flex-direction:column;line-height:1.1;text-align:center}
 </style>
 </head>
 <body>
@@ -52,11 +64,15 @@
     <div class="btn" id="bK" data-k="kick">KICK</div>
   </div>
   <div class="btn" id="bR2" data-k="ragdoll">R</div>
+  <div class="btn" id="bP2" data-k="cycP">P+</div>
+  <div class="btn" id="bK2" data-k="cycK">K+</div>
+  <div class="btn" id="bM" data-k="mvToggle">MOVES</div>
+  <div id="mv"></div>
 </div>
 
 <script>
 /* ==========================================================================
-   BEAT 'EM UP 0.2  -  2D side-scroller, ragdoll + jiggle physics, portrait-first (single file)
+   BEAT 'EM UP 0.4  -  2D side-scroller, ragdoll + jiggle physics, portrait-first (single file)
    --------------------------------------------------------------------------
    Layout of this file
      1. constants / helpers
@@ -143,6 +159,185 @@ const ATK = {
   eKick: { dur:.95, hit:[.52,.62], reach:98, dmg:10, kb:260, stun:.4, hs:.07, shake:5, lunge:40, enemy:true,
            keys:[[0,{}],[.46,WIND_KICK],[.54,STRIKE_KICK],[.64,STRIKE_KICK],[.95,{}]] },
 };
+
+/* ---- extended move set: 6 punches + 6 kicks (same pose format as above) ---- */
+// PUNCHES
+const WIND_UPPER   = { lean:.38,  head:-.10, hx:2,   aF1:.15,  aF2:.45,  aB1:.70,  aB2:2.10, lF1:.80, lF2:1.15, lB1:-.30, lB2:.58 };
+const STRIKE_UPPER = { lean:.20,  head:-.22, hx:14,  aF1:2.35, aF2:.35,  aB1:.60,  aB2:2.00, lF1:.55, lF2:.35,  lB1:-.44, lB2:.04 };
+const WIND_OVER    = { lean:-.10, head:0,    hx:-8,  aF1:2.90, aF2:1.00, aB1:.50,  aB2:1.90, lF1:.40, lF2:.55,  lB1:-.36, lB2:0 };
+const STRIKE_OVER  = { lean:.55,  head:-.25, hx:22,  aF1:1.35, aF2:.12,  aB1:-.50, aB2:.80,  lF1:.85, lF2:.70,  lB1:-.64, lB2:0 };
+const WIND_BODY    = { lean:.62,  head:-.20, hx:4,   aF1:-.35, aF2:1.20, aB1:.80,  aB2:2.00, lF1:.95, lF2:1.15, lB1:-.44, lB2:.48 };
+const STRIKE_BODY  = { lean:.60,  head:-.28, hx:14,  aF1:1.15, aF2:.05,  aB1:.90,  aB2:2.10, lF1:.95, lF2:1.05, lB1:-.60, lB2:.18 };
+const WIND_PALM    = { lean:-.08, head:0,    hx:-6,  aF1:.70,  aF2:2.20, aB1:.70,  aB2:2.30, lF1:.40, lF2:.55,  lB1:-.36, lB2:0 };
+const STRIKE_PALM  = { bFront:1, lean:.30, head:-.15, hx:14, aF1:1.55, aF2:.08, aB1:1.35, aB2:.18, lF1:.70, lF2:.55, lB1:-.54, lB2:0 };
+const WIND_ELBOW   = { lean:.04,  head:-.05, hx:-6,  aF1:.30,  aF2:2.90, aB1:.70,  aB2:2.10, lF1:.50, lF2:.60,  lB1:-.40, lB2:.02 };
+const STRIKE_ELBOW = { lean:.38,  head:-.18, hx:16,  aF1:1.30, aF2:2.45, aB1:.40,  aB2:2.10, lF1:.80, lF2:.60,  lB1:-.54, lB2:.14 };
+const WIND_SUPER   = { lean:.30,  head:-.10, hx:-4,  aF1:.60,  aF2:2.20, aB1:-.30, aB2:1.40, lF1:.70, lF2:1.00, lB1:-.50, lB2:.14 };
+const STRIKE_SUPER = { lean:.62,  head:-.30, hx:26,  aF1:1.62, aF2:.04,  aB1:-.90, aB2:.15,  lF1:.75, lF2:.65,  lB1:-1.05, lB2:.12 };
+// KICKS
+const WIND_TEEP    = { lean:-.10, head:.05,  hx:-4,  aF1:.50,  aF2:1.50, aB1:.20,  aB2:1.20, lF1:1.35, lF2:1.95, lB1:-.10, lB2:.15 };
+const STRIKE_TEEP  = { lean:-.28, head:.12,  hx:-6,  aF1:.20,  aF2:.90,  aB1:-.90, aB2:.40,  lF1:1.25, lF2:.04,  lB1:-.08, lB2:.12 };
+const WIND_ROUND   = { lean:-.22, head:.08,  hx:-6,  aF1:.30,  aF2:1.20, aB1:-.20, aB2:.80,  lF1:1.55, lF2:1.90, lB1:-.04, lB2:.10 };
+const STRIKE_ROUND = { lean:-.55, head:.18,  hx:-10, aF1:.20,  aF2:.70,  aB1:-1.30, aB2:.20, lF1:2.00, lF2:.02,  lB1:0,    lB2:.08 };
+const WIND_AXE     = { lean:-.50, head:.15,  hx:-10, aF1:.10,  aF2:.70,  aB1:-1.00, aB2:.50, lF1:2.70, lF2:.05,  lB1:.02,  lB2:.08 };
+const STRIKE_AXE   = { lean:.10,  head:-.12, hx:2,   aF1:1.00, aF2:1.00, aB1:-.80, aB2:.60,  lF1:1.15, lF2:.04,  lB1:-.18, lB2:.28 };
+const WIND_SWEEP   = { lean:.30,  head:-.05, hx:-6,  aF1:.20,  aF2:1.20, aB1:-.20, aB2:1.10, lF1:.90, lF2:1.80, lB1:.95,  lB2:1.75 };
+const STRIKE_SWEEP = { lean:.42,  head:-.20, hx:2,   aF1:-.60, aF2:.50,  aB1:-.90, aB2:.60,  lF1:.98, lF2:.02,  lB1:1.10, lB2:1.90 };
+const WIND_REAR    = { lean:.10,  head:0,    hx:-2,  aF1:.60,  aF2:1.80, aB1:.40,  aB2:1.80, lF1:.15, lF2:.25,  lB1:-.55, lB2:1.50 };
+const STRIKE_REAR  = { lean:-.38, head:.14,  hx:-4,  aF1:-.50, aF2:.70,  aB1:-.90, aB2:.40,  lF1:.10, lF2:.18,  lB1:1.62, lB2:.06 };
+const WIND_STOMP   = { lean:-.05, head:0,    hx:-2,  aF1:.70,  aF2:1.80, aB1:.50,  aB2:2.00, lF1:1.15, lF2:1.70, lB1:-.20, lB2:.20 };
+const STRIKE_STOMP = { lean:-.18, head:.08,  hx:-2,  aF1:.30,  aF2:1.00, aB1:-.70, aB2:.60,  lF1:.98, lF2:.42,  lB1:-.12, lB2:.20 };
+
+Object.assign(ATK, {
+  uppercut:  { dur:.50, hit:[.19,.28], reach:70,  dmg:11, kb:300, stun:.45, hs:.09, shake:6,  lunge:120, strong:true,
+               keys:[[0,{}],[.10,WIND_UPPER],[.20,STRIKE_UPPER],[.28,STRIKE_UPPER],[.50,{}]] },
+  overhand:  { dur:.58, hit:[.23,.32], reach:100, dmg:14, kb:380, stun:.50, hs:.11, shake:8,  lunge:240, strong:true,
+               keys:[[0,{}],[.12,WIND_OVER],[.24,STRIKE_OVER],[.32,STRIKE_OVER],[.58,{}]] },
+  bodyBlow:  { dur:.42, hit:[.15,.23], reach:92,  dmg:9,  kb:200, stun:.40, hs:.06, shake:4,  lunge:160,
+               keys:[[0,{}],[.08,WIND_BODY],[.16,STRIKE_BODY],[.23,STRIKE_BODY],[.42,{}]] },
+  palm:      { dur:.48, hit:[.18,.27], reach:86,  dmg:10, kb:440, stun:.40, hs:.08, shake:6,  lunge:130,
+               keys:[[0,{}],[.10,WIND_PALM],[.19,STRIKE_PALM],[.27,STRIKE_PALM],[.48,{}]] },
+  elbow:     { dur:.36, hit:[.12,.19], reach:62,  dmg:8,  kb:160, stun:.30, hs:.05, shake:3,  lunge:80,
+               keys:[[0,{}],[.06,WIND_ELBOW],[.12,STRIKE_ELBOW],[.19,STRIKE_ELBOW],[.36,{}]] },
+  superPunch:{ dur:.62, hit:[.24,.34], reach:108, dmg:13, kb:400, stun:.50, hs:.10, shake:7,  lunge:300, strong:true,
+               keys:[[0,{}],[.12,WIND_SUPER],[.24,STRIKE_SUPER],[.34,STRIKE_SUPER],[.62,{}]] },
+  teep:      { dur:.50, hit:[.19,.29], reach:98,  dmg:9,  kb:460, stun:.35, hs:.07, shake:5,  lunge:60,
+               keys:[[0,{}],[.10,WIND_TEEP],[.19,STRIKE_TEEP],[.29,STRIKE_TEEP],[.50,{}]] },
+  roundhouse:{ dur:.68, hit:[.26,.36], reach:96,  dmg:15, kb:440, stun:.50, hs:.12, shake:8,  lunge:110, finisher:true,
+               keys:[[0,{}],[.14,WIND_ROUND],[.26,STRIKE_ROUND],[.36,STRIKE_ROUND],[.68,{}]] },
+  axeKick:   { dur:.82, hit:[.36,.44], reach:100, dmg:17, kb:300, stun:.60, hs:.14, shake:10, lunge:70,  finisher:true,
+               keys:[[0,{}],[.24,WIND_AXE],[.36,STRIKE_AXE],[.44,STRIKE_AXE],[.82,{}]] },
+  sweep:     { dur:.66, hit:[.22,.34], reach:92,  dmg:10, kb:260, stun:.50, hs:.08, shake:5,  lunge:100, strong:true,
+               keys:[[0,{}],[.12,WIND_SWEEP],[.22,STRIKE_SWEEP],[.34,STRIKE_SWEEP],[.66,{}]] },
+  rearKick:  { dur:.56, hit:[.21,.31], reach:104, dmg:12, kb:380, stun:.45, hs:.09, shake:7,  lunge:100, strong:true,
+               keys:[[0,{}],[.12,WIND_REAR],[.21,STRIKE_REAR],[.31,STRIKE_REAR],[.56,{}]] },
+  stomp:     { dur:.44, hit:[.15,.24], reach:80,  dmg:7,  kb:180, stun:.35, hs:.06, shake:4,  lunge:70,
+               keys:[[0,{}],[.08,WIND_STOMP],[.15,STRIKE_STOMP],[.24,STRIKE_STOMP],[.44,{}]] },
+});
+
+/* ==========================================================================
+   MOVE SET B  -  12 NEW MOVES (6 punches + 6 kicks), same keyframed-pose format.
+   Pose angles are measured from "hanging straight down", + = forward.
+   Balance rules used for every pose:
+     - lunging punches: lean forward, pelvis (hx) forward, rear leg trails so BOTH feet
+       finish at the same ankle height (so nothing floats), rear arm swings back as counterweight
+     - high kicks: torso leans back, pelvis shifts back over the support leg, support leg
+       near-straight, arms flung out opposite the kicking leg
+   New optional move fields (all handled in the attack state):
+     win:[[start,end,mult],..]  several hit windows in one move (each can hit again, mult scales dmg/kb)
+     hop, hopAt                 jump impulse (px/s) launched at time hopAt (airborne attacks)
+     lt                         time the forward lunge starts (negative lunge = hop BACKWARD)
+     evade                      seconds of invulnerability at the start (slips / dodges)
+     pop                        launches the target upward (juggle)
+   ========================================================================== */
+// ---- PUNCHES ----
+// FLURRY: three quick jabs, front - rear - front, with a small forward shuffle
+const FL_CH1 = { lean:.10, head:-.06, hx:0,  aF1:.40, aF2:2.30, aB1:.55, aB2:2.00, lF1:.50, lF2:.40, lB1:-.34, lB2:.20 };
+const FL_J1  = { lean:.24, head:-.14, hx:10, aF1:1.52, aF2:.04, aB1:.60, aB2:2.00, lF1:.62, lF2:.44, lB1:-.46, lB2:.10 };
+const FL_CH2 = { bFront:1, lean:.14, head:-.08, hx:5, aF1:.80, aF2:1.90, aB1:.20, aB2:2.20, lF1:.56, lF2:.46, lB1:-.40, lB2:.14 };
+const FL_J2  = { bFront:1, lean:.30, head:-.16, hx:14, aF1:.55, aF2:2.00, aB1:1.50, aB2:.04, lF1:.68, lF2:.52, lB1:-.54, lB2:.18 };
+const FL_J3  = { lean:.36, head:-.20, hx:20, aF1:1.56, aF2:.02, aB1:.30, aB2:2.10, lF1:.80, lF2:.66, lB1:-.62, lB2:.18 };
+// LUNGE STRAIGHT: fencer's lunge. deep front knee, rear leg trails straight, rear arm thrown back
+const WIND_LUNGE   = { lean:.05, head:-.05, hx:-8, aF1:.60, aF2:2.20, aB1:.90, aB2:2.00, lF1:.55, lF2:.80, lB1:-.35, lB2:.40 };
+const STRIKE_LUNGE = { lean:.58, head:-.28, hx:28, aF1:1.58, aF2:.02, aB1:-.55, aB2:.70, lF1:1.10, lF2:1.15, lB1:-.75, lB2:.05 };
+// DOUBLE HAMMER: both fists overhead, then a full-body bow that slams them down
+const WIND_HAMMER   = { lean:-.15, head:.10, hx:-6, aF1:2.85, aF2:.50, aB1:2.70, aB2:.60, lF1:.40, lF2:.50, lB1:-.30, lB2:.10 };
+const STRIKE_HAMMER = { lean:.62, head:-.30, hx:18, aF1:.90, aF2:.20, aB1:.80, aB2:.30, lF1:.95, lF2:1.20, lB1:-.45, lB2:.50 };
+// RISING DRAGON: crouch, then leap with an uppercut. torso leans back slightly in the air, knees tuck
+const WIND_DRAGON   = { lean:.40, head:-.10, hx:-2, aF1:.20, aF2:.60, aB1:.60, aB2:2.00, lF1:.85, lF2:1.40, lB1:-.20, lB2:.80 };
+const STRIKE_DRAGON = { lean:-.18, head:.08, hx:6, aF1:2.85, aF2:.20, aB1:-.40, aB2:1.40, lF1:.70, lF2:1.40, lB1:.25, lB2:1.50 };
+const FALL_DRAGON   = { lean:.05, head:0, hx:2, aF1:1.30, aF2:1.00, aB1:.40, aB2:1.60, lF1:.50, lF2:.30, lB1:-.30, lB2:.20 };
+// SPIN BACKHAND: backfist whip. cocked high, counter-rotation of torso and rear arm
+const WIND_BACKHAND   = { lean:-.20, head:.15, hx:-10, aF1:1.10, aF2:2.40, aB1:1.00, aB2:1.20, lF1:.45, lF2:.50, lB1:-.40, lB2:.15 };
+const STRIKE_BACKHAND = { lean:.26, head:-.15, hx:14, aF1:1.62, aF2:.00, aB1:-1.00, aB2:.50, lF1:.75, lF2:.70, lB1:-.45, lB2:.10 };
+// WEAVE COUNTER: slip under a punch (low, forward) then rising rear cross. brief invulnerability
+const WIND_WEAVE   = { lean:.75, head:-.35, hx:4, aF1:.80, aF2:2.00, aB1:.40, aB2:2.20, lF1:1.00, lF2:1.50, lB1:.30, lB2:1.40 };
+const STRIKE_WEAVE = { bFront:1, lean:.38, head:-.20, hx:22, aF1:.30, aF2:2.20, aB1:1.45, aB2:.10, lF1:.85, lF2:.75, lB1:-.50, lB2:.10 };
+// ---- KICKS ----
+// SNAP KICK: upright, quick chamber-and-flick to the midsection
+const WIND_SNAP   = { lean:-.04, head:.02, hx:-3, aF1:.60, aF2:1.80, aB1:.30, aB2:1.60, lF1:1.20, lF2:2.00, lB1:-.10, lB2:.12 };
+const STRIKE_SNAP = { lean:-.20, head:.10, hx:-4, aF1:.30, aF2:1.00, aB1:-.70, aB2:.50, lF1:1.05, lF2:.10, lB1:-.10, lB2:.12 };
+// TWIN KICK: front leg, then switch: rear leg. support leg alternates, torso rocks back each time
+const TW_WIND1 = { lean:-.10, head:.04, hx:-4, aF1:.50, aF2:1.50, aB1:.20, aB2:1.20, lF1:1.20, lF2:1.90, lB1:-.06, lB2:.12 };
+const TW_K1    = { lean:-.25, head:.10, hx:-5, aF1:.20, aF2:.80, aB1:-.90, aB2:.40, lF1:1.45, lF2:.05, lB1:-.05, lB2:.10 };
+const TW_MID   = { lean:-.08, head:.02, hx:-2, aF1:.60, aF2:1.50, aB1:.30, aB2:1.30, lF1:.25, lF2:.25, lB1:.95, lB2:1.90 };
+const TW_K2    = { lean:-.40, head:.14, hx:-6, aF1:-.90, aF2:.50, aB1:.20, aB2:.90, lF1:.12, lF2:.15, lB1:1.55, lB2:.05 };
+// SKY RISER: low cocked leg whips straight up into the chin and pops the target into the air
+const WIND_SKY   = { lean:.22, head:-.05, hx:-2, aF1:.50, aF2:1.60, aB1:.60, aB2:1.80, lF1:.05, lF2:.90, lB1:-.30, lB2:.25 };
+const STRIKE_SKY = { lean:-.60, head:.20, hx:-8, aF1:.90, aF2:.60, aB1:-1.50, aB2:.20, lF1:2.30, lF2:.03, lB1:-.02, lB2:.05 };
+// FLYING KNEE: crouch, spring forward, knee driven up, body bows forward over it
+const WIND_KNEE   = { lean:.30, head:-.08, hx:-6, aF1:.30, aF2:1.20, aB1:.50, aB2:1.60, lF1:.80, lF2:1.50, lB1:-.15, lB2:.80 };
+const STRIKE_KNEE = { lean:.28, head:-.16, hx:12, aF1:.90, aF2:2.00, aB1:-.40, aB2:1.00, lF1:1.70, lF2:2.00, lB1:-.35, lB2:1.00 };
+const FALL_KNEE   = { lean:.10, head:0, hx:4, aF1:.60, aF2:1.50, aB1:.20, aB2:1.40, lF1:.60, lF2:.40, lB1:-.30, lB2:.20 };
+// DROP KICK: whole body flies horizontal, both feet forward, arms thrown back as counterweight
+const WIND_DROP   = { lean:.30, head:-.08, hx:-6, aF1:.30, aF2:1.20, aB1:.50, aB2:1.60, lF1:.80, lF2:1.40, lB1:-.20, lB2:.80 };
+const STRIKE_DROP = { lean:-1.10, head:.28, hx:-2, aF1:-1.30, aF2:.30, aB1:-1.60, aB2:.20, lF1:1.52, lF2:.03, lB1:1.30, lB2:.12 };
+const FALL_DROP   = { lean:-.20, head:.05, hx:0, aF1:.80, aF2:1.20, aB1:.30, aB2:1.20, lF1:.60, lF2:.40, lB1:-.20, lB2:.20 };
+// BACKSTEP KICK: hop BACKWARD while snapping the front foot out, torso leaning away
+const WIND_STEP   = { lean:-.10, head:.04, hx:-6, aF1:.50, aF2:1.60, aB1:.30, aB2:1.30, lF1:.90, lF2:1.60, lB1:-.20, lB2:.30 };
+const STRIKE_STEP = { lean:-.38, head:.12, hx:-8, aF1:.30, aF2:.90, aB1:-1.10, aB2:.30, lF1:1.35, lF2:.04, lB1:-.20, lB2:.60 };
+
+Object.assign(ATK, {
+  flurry:    { dur:.80, hit:[.12,.52], win:[[.12,.17,1],[.28,.33,1],[.44,.52,1.8]], reach:84, dmg:4, kb:80, stun:.24, hs:.04, shake:3, lunge:110, lt:.10, strong:false,
+               keys:[[0,{}],[.07,FL_CH1],[.12,FL_J1],[.17,FL_J1],[.23,FL_CH2],[.28,FL_J2],[.33,FL_J2],[.39,FL_CH1],[.44,FL_J3],[.52,FL_J3],[.80,{}]] },
+  lungeStraight:{ dur:.60, hit:[.22,.31], reach:112, dmg:12, kb:330, stun:.45, hs:.09, shake:6, lunge:280, strong:true,
+               keys:[[0,{}],[.12,WIND_LUNGE],[.22,STRIKE_LUNGE],[.31,STRIKE_LUNGE],[.60,{}]] },
+  doubleHammer:{ dur:.78, hit:[.34,.44], reach:84, dmg:15, kb:320, stun:.55, hs:.13, shake:10, lunge:90, strong:true, finisher:true,
+               keys:[[0,{}],[.20,WIND_HAMMER],[.34,STRIKE_HAMMER],[.44,STRIKE_HAMMER],[.78,{}]] },
+  risingDragon:{ dur:.72, hit:[.13,.32], reach:66, dmg:14, kb:280, stun:.66, hs:.10, shake:8, lunge:70, lt:.09, hop:480, hopAt:.09, pop:430, strong:true, finisher:true,
+               keys:[[0,{}],[.08,WIND_DRAGON],[.16,STRIKE_DRAGON],[.38,STRIKE_DRAGON],[.56,FALL_DRAGON],[.72,{}]] },
+  spinBackhand:{ dur:.50, hit:[.19,.27], reach:100, dmg:11, kb:360, stun:.45, hs:.08, shake:6, lunge:160, strong:true,
+               keys:[[0,{}],[.11,WIND_BACKHAND],[.19,STRIKE_BACKHAND],[.27,STRIKE_BACKHAND],[.50,{}]] },
+  weaveCounter:{ dur:.60, hit:[.22,.30], reach:92, dmg:11, kb:260, stun:.42, hs:.08, shake:5, lunge:200, evade:.20,
+               keys:[[0,{}],[.12,WIND_WEAVE],[.22,STRIKE_WEAVE],[.30,STRIKE_WEAVE],[.60,{}]] },
+
+  snapKick:  { dur:.34, hit:[.12,.19], reach:92, dmg:6, kb:150, stun:.30, hs:.05, shake:3, lunge:60,
+               keys:[[0,{}],[.06,WIND_SNAP],[.12,STRIKE_SNAP],[.19,STRIKE_SNAP],[.34,{}]] },
+  twinKick:  { dur:.84, hit:[.18,.54], win:[[.18,.26,1],[.44,.54,1.5]], reach:104, dmg:7, kb:140, stun:.32, hs:.06, shake:5, lunge:130, lt:.16, finisher:true,
+               keys:[[0,{}],[.10,TW_WIND1],[.18,TW_K1],[.26,TW_K1],[.36,TW_MID],[.44,TW_K2],[.54,TW_K2],[.84,{}]] },
+  skyRiser:  { dur:.62, hit:[.16,.26], reach:76, dmg:10, kb:120, stun:.68, hs:.08, shake:5, lunge:50, pop:540, strong:true,
+               keys:[[0,{}],[.08,WIND_SKY],[.16,STRIKE_SKY],[.26,STRIKE_SKY],[.62,{}]] },
+  flyingKnee:{ dur:.64, hit:[.12,.40], reach:76, dmg:13, kb:340, stun:.50, hs:.10, shake:7, lunge:260, lt:.06, hop:400, hopAt:.06, strong:true,
+               keys:[[0,{}],[.06,WIND_KNEE],[.14,STRIKE_KNEE],[.40,STRIKE_KNEE],[.56,FALL_KNEE],[.64,{}]] },
+  dropKick:  { dur:.76, hit:[.15,.50], reach:104, dmg:16, kb:480, stun:.60, hs:.12, shake:9, lunge:330, lt:.05, hop:520, hopAt:.06, strong:true, finisher:true,
+               keys:[[0,{}],[.06,WIND_DROP],[.15,STRIKE_DROP],[.50,STRIKE_DROP],[.64,FALL_DROP],[.76,{}]] },
+  backstepKick:{ dur:.46, hit:[.12,.28], reach:108, dmg:8, kb:300, stun:.40, hs:.07, shake:5, lunge:-170, lt:0, hop:300, hopAt:.04, evade:.22,
+               keys:[[0,{}],[.05,WIND_STEP],[.14,STRIKE_STEP],[.30,STRIKE_STEP],[.46,{}]] },
+});
+
+/* ---- ENEMY MOVESETS ----
+   Enemies reuse the body animations above, but with an extra telegraph delay (X seconds) inserted
+   before the strike so the player can read and dodge them. Everything after the wind-up keeps its
+   real timing (so hops/physics still line up). Damage is reduced and they never use multi-hit moves
+   (the player's post-hit invulnerability would swallow the extra hits anyway).                         */
+function enemyMove(base, X, dmgMul) {
+  const b = ATK[base], p = b.hopAt !== undefined ? b.hopAt : b.hit[0];
+  const f = t => t < p ? t * (p + X) / p : t + X;
+  const e = Object.assign({}, b, {
+    enemy: true, dur: b.dur + X, hit: [f(b.hit[0]), f(b.hit[1])], keys: b.keys.map(k => [f(k[0]), k[1]]),
+    dmg: Math.max(4, Math.round(b.dmg * (dmgMul || .75))), kb: b.kb * .8, lunge: b.lunge * .8, finisher: false, pop: b.pop ? b.pop * .7 : undefined
+  });
+  if (b.lt !== undefined) e.lt = f(b.lt);
+  if (b.hopAt !== undefined) e.hopAt = f(b.hopAt);
+  delete e.win;
+  return e;
+}
+Object.assign(ATK, {
+  eHook:    enemyMove('hook', .28),          eUpper:  enemyMove('uppercut', .30),
+  eLunge:   enemyMove('lungeStraight', .34), eHammer: enemyMove('doubleHammer', .20),
+  eBackhand:enemyMove('spinBackhand', .30),  eSnap:   enemyMove('snapKick', .34),
+  eWeave:   enemyMove('weaveCounter', .30),  eKnee:   enemyMove('flyingKnee', .34),
+  eRetreat: enemyMove('backstepKick', .30),  eTeep:   enemyMove('teep', .34),
+  eRound:   enemyMove('roundhouse', .26),    eSweep:  enemyMove('sweep', .28),
+  eSky:     enemyMove('skyRiser', .32),      eDrop:   enemyMove('dropKick', .30),
+});
+// per-enemy movesets: k = move, r = [min,max] distance to the player where it is allowed, w = weight, c = cooldown multiplier
+const EMOVESETS = {
+  RIN:  [ {k:'eJab',r:[0,76],w:3}, {k:'eHook',r:[0,80],w:2}, {k:'eUpper',r:[0,64],w:1.5}, {k:'eLunge',r:[34,104],w:1.6}, {k:'eHammer',r:[0,76],w:1,c:1.3} ],
+  MEI:  [ {k:'eJab',r:[0,76],w:2}, {k:'eBackhand',r:[30,92],w:2}, {k:'eSnap',r:[30,84],w:2,c:.7}, {k:'eWeave',r:[30,86],w:1.2}, {k:'eKnee',r:[44,120],w:1.5}, {k:'eRetreat',r:[20,100],w:1.2} ],
+  NOVA: [ {k:'eKick',r:[0,96],w:2}, {k:'eTeep',r:[30,94],w:2}, {k:'eRound',r:[30,92],w:2}, {k:'eSweep',r:[20,88],w:1.5}, {k:'eSky',r:[0,70],w:1}, {k:'eDrop',r:[74,140],w:1.2,c:1.3} ],
+};
+
 // static poses
 const POSE_HURT   = mk({ lean:-.30, head:.35, hx:-8, aF1:-.4, aF2:.6, aB1:-.9, aB2:.5, lF1:.25, lF2:.55, lB1:-.5, lB2:.5 });
 const POSE_JUMP   = mk({ lean:.05, head:0, aF1:1.8, aF2:.6, aB1:1.4, aB2:.8, lF1:.9, lF2:1.4, lB1:-.2, lB2:1.2 });
@@ -787,7 +982,7 @@ const E = [
   makeFighter('MEI',  OUTFITS.e2, 420,  false, 60),
   makeFighter('NOVA', OUTFITS.e3, 1330, false, 60),
 ];
-E.forEach((e, i) => { e.face = i === 1 ? 1 : -1; e.standoff = [66, 70, 92][i]; e.kicker = i === 2; });
+E.forEach((e, i) => { e.face = i === 1 ? 1 : -1; e.standoff = [66, 70, 84][i]; e.kicker = i === 2; e.moves = EMOVESETS[e.name]; });
 fighters.push(P, ...E);
 
 /* ---- effects ---- */
@@ -807,17 +1002,25 @@ function popup(text, x, y, col, size) { popups.push({ text, x, y, t: 0, col, siz
 
 /* ---- combat ---- */
 function startAttack(c, key) {
-  c.atk = ATK[key]; c.atkKey = key; c.state = 'attack'; c.stateT = 0; c.hit = new Set(); c.lunged = false;
+  c.atk = ATK[key]; c.atkKey = key; c.state = 'attack'; c.stateT = 0; c.hit = new Set(); c.lunged = false; c.hopPh = 0; c.winIdx = -1;
+  if (c.atk.evade) c.invuln = Math.max(c.invuln, c.atk.evade);          // slip / dodge frames
 }
 function canBeHit(t) { return t.state !== 'ragdoll' && t.state !== 'getup' && t.invuln <= 0 && t.alpha > .9; }
 
 function checkHits(c, force) {
-  const a = c.atk, tm = c.stateT;
-  if (!force && (tm < a.hit[0] || tm > a.hit[1])) return;
+  const a = c.atk, tm = c.stateT; let m = 1;
+  if (!force) {                                       // moves may have several hit windows (win), each can hit again
+    const Wn = a.win || [[a.hit[0], a.hit[1], 1]]; let wi = -1;
+    for (let i = 0; i < Wn.length; i++) if (tm >= Wn[i][0] && tm <= Wn[i][1]) { wi = i; break; }
+    if (wi < 0) return;
+    if (c.winIdx !== wi) { c.winIdx = wi; c.hit = new Set(); }
+    m = Wn[wi][2] || 1;
+  }
+  const am = m === 1 ? a : Object.assign({}, a, { dmg: Math.round(a.dmg * m), kb: a.kb * m, stun: a.stun * Math.min(m, 1.3) });
   for (const t of fighters) {
     if (t === c || t.isPlayer === c.isPlayer || c.hit.has(t) || !canBeHit(t)) continue;
     const dx = (t.x - c.x) * c.face;
-    if (dx > -14 && dx < a.reach * c.S && Math.abs(t.z - c.z) < 70) { c.hit.add(t); applyHit(c, t, a); }
+    if (dx > -14 && dx < a.reach * c.S && Math.abs(t.z - c.z) < 70) { c.hit.add(t); applyHit(c, t, am); }
   }
 }
 function applyHit(src, t, a) {
@@ -840,7 +1043,7 @@ function applyHit(src, t, a) {
     if (t.dead) { popup(src.airKick ? 'FLYING KICK!' : 'RAGDOLL KO!', t.x, t.y - 170, '#ffd23a', 26); if (src.isPlayer) G.kos++; }
     G.shake = Math.max(G.shake, 11); G.hitstop = Math.max(G.hitstop, .13);
   } else {
-    t.state = 'hurt'; t.stateT = 0; t.stun = a.stun; t.vx = dir * a.kb; t.atk = null; t.vz = a.strong ? 160 : t.vz;
+    t.state = 'hurt'; t.stateT = 0; t.stun = a.stun; t.vx = dir * a.kb; t.atk = null; t.vz = a.pop ? a.pop : a.strong ? 160 : t.vz;
     t.face = -dir;
     if (!t.isPlayer) t.cool = Math.max(t.cool, rnd(.6, 1.2));
   }
@@ -860,6 +1063,33 @@ const buf = { punch: -9, kick: -9, jump: -9 };
 const want = n => (T - buf[n]) < .2;
 const eat  = n => { buf[n] = -9; };
 
+// extended moves. Keyboard: 1-6 punches, 7 8 9 0 - = kicks, U / I cycle punches / kicks,
+// Down(S) + J = body blow, Down(S) + K = sweep.  Touch: P+ / K+ buttons cycle.
+const MOVES_P = ['uppercut', 'overhand', 'bodyBlow', 'palm', 'elbow', 'superPunch'];
+const MOVES_K = ['teep', 'roundhouse', 'axeKick', 'sweep', 'rearKick', 'stomp'];
+// set B: the 12 new moves. Keyboard: Shift+1..6 punches, Shift+7 8 9 0 - = kicks, O / P cycle punches / kicks.
+const MOVES_P2 = ['flurry', 'lungeStraight', 'doubleHammer', 'risingDragon', 'spinBackhand', 'weaveCounter'];
+const MOVES_K2 = ['snapKick', 'twinKick', 'skyRiser', 'flyingKnee', 'dropKick', 'backstepKick'];
+const MV_B = {}; MOVES_P.concat(MOVES_K).forEach((k, i) => MV_B[k] = MOVES_P2.concat(MOVES_K2)[i]);
+const MOVE_NAME = { flurry:'FLURRY', lungeStraight:'LUNGE STRAIGHT', doubleHammer:'DOUBLE HAMMER', risingDragon:'RISING DRAGON', spinBackhand:'SPIN BACKHAND', weaveCounter:'WEAVE COUNTER',
+                    snapKick:'SNAP KICK', twinKick:'TWIN KICK', skyRiser:'SKY RISER', flyingKnee:'FLYING KNEE', dropKick:'DROP KICK', backstepKick:'BACKSTEP KICK', uppercut:'UPPERCUT', overhand:'OVERHAND', bodyBlow:'BODY BLOW', palm:'DOUBLE PALM', elbow:'ELBOW SMASH', superPunch:'SUPERMAN PUNCH',
+                    teep:'TEEP', roundhouse:'HIGH ROUNDHOUSE', axeKick:'AXE KICK', sweep:'LOW SWEEP', rearKick:'REAR KICK', stomp:'STOMP KICK' };
+const NO_CANCEL = new Set(['kick', 'hook', 'uppercut', 'overhand', 'palm', 'superPunch', 'teep', 'roundhouse', 'axeKick', 'sweep', 'rearKick',
+                           'flurry', 'lungeStraight', 'doubleHammer', 'risingDragon', 'spinBackhand', 'twinKick', 'skyRiser', 'flyingKnee', 'dropKick', 'backstepKick']);
+const spc = { key: null, t: -9, ip: 0, ik: 0, ip2: 0, ik2: 0 };
+const pickSpecial = () => (spc.key && (T - spc.t) < .2) ? spc.key : null;
+function launchSpecial(c) {
+  const k = spc.key; spc.key = null;
+  startAttack(c, k); c.combo = 0;
+  popup(MOVE_NAME[k], c.x, c.y - 170, '#ffb0d0', 18);
+}
+function lightPunch(c) {
+  if (input.down) { startAttack(c, 'bodyBlow'); return; }
+  const seq = ['jab', 'cross', 'hook']; if (c.comboWin <= 0 && c.state !== 'attack') c.combo = 0;
+  startAttack(c, seq[c.combo % 3]); c.combo = (c.combo + 1) % 3;
+}
+function lightKick(c) { startAttack(c, input.down ? 'sweep' : 'kick'); c.combo = 0; }
+
 function updatePlayer(c, dt) {
   const ix = input.right - input.left;
   const canAct = c.state === 'idle' || c.state === 'walk';
@@ -870,20 +1100,25 @@ function updatePlayer(c, dt) {
   }
   if (canAct) {
     if (want('jump')) { eat('jump'); c.vz = 560; c.state = 'air'; c.stateT = 0; c.airKick = false; }
-    else if (want('kick')) { eat('kick'); startAttack(c, 'kick'); c.combo = 0; }
+    else if (pickSpecial()) launchSpecial(c);
+    else if (want('kick')) { eat('kick'); lightKick(c); }
     else if (want('punch')) {
       eat('punch');
-      const seq = ['jab', 'cross', 'hook']; if (c.comboWin <= 0) c.combo = 0;
-      startAttack(c, seq[c.combo % 3]); c.combo = (c.combo + 1) % 3;
+      if (input.down) startAttack(c, 'bodyBlow');
+      else {
+        const seq = ['jab', 'cross', 'hook']; if (c.comboWin <= 0) c.combo = 0;
+        startAttack(c, seq[c.combo % 3]); c.combo = (c.combo + 1) % 3;
+      }
     }
     else { const mv = Math.abs(ix) > 0; if (mv && c.state === 'idle') { c.state = 'walk'; } else if (!mv && c.state === 'walk') c.state = 'idle'; }
   }
   if (c.state === 'air' && want('kick') && !c.airKick) { eat('kick'); c.airKick = true; c.atk = ATK.kick; c.hit = new Set(); c.stateT = 0; }
   if (c.state === 'attack') {
     // chain combo: cancel recovery once the hit window has passed
-    if (c.stateT > c.atk.hit[1] && c.atkKey !== 'kick' && c.atkKey !== 'hook') {
-      if (want('punch')) { eat('punch'); const seq = ['jab', 'cross', 'hook']; startAttack(c, seq[c.combo % 3]); c.combo = (c.combo + 1) % 3; }
-      else if (want('kick')) { eat('kick'); startAttack(c, 'kick'); c.combo = 0; }
+    if (c.stateT > c.atk.hit[1] && !NO_CANCEL.has(c.atkKey)) {
+      if (pickSpecial()) launchSpecial(c);
+      else if (want('punch')) { eat('punch'); if (input.down) startAttack(c, 'bodyBlow'); else { const seq = ['jab', 'cross', 'hook']; startAttack(c, seq[c.combo % 3]); c.combo = (c.combo + 1) % 3; } }
+      else if (want('kick')) { eat('kick'); lightKick(c); }
     }
   }
 }
@@ -902,9 +1137,15 @@ function updateEnemyAI(c, dt) {
   c.vx = Math.abs(dx) < 10 ? 0 : sgn(dx) * c.spd;
   c.state = c.vx ? 'walk' : 'idle';
   const attacking = fighters.some(o => !o.isPlayer && o !== c && o.state === 'attack');
-  const inRange = Math.abs(p.x - c.x) < (c.kicker ? 98 : 78);
-  if (inRange && c.cool <= 0 && !attacking) {
-    c.vx = 0; startAttack(c, c.kicker ? 'eKick' : 'eJab'); c.cool = rnd(1.4, 2.6);
+  if (c.cool <= 0 && !attacking) {
+    // pick a move from this enemy's own moveset that suits the current distance (weighted random)
+    const dist = Math.abs(p.x - c.x), set = c.moves || [{ k: c.kicker ? 'eKick' : 'eJab', r: [0, c.kicker ? 98 : 78], w: 1 }];
+    const ok = set.filter(m => dist >= m.r[0] && dist <= m.r[1]);
+    if (ok.length) {
+      let roll = Math.random() * ok.reduce((s, m) => s + m.w, 0), pick = ok[0];
+      for (const m of ok) { roll -= m.w; if (roll <= 0) { pick = m; break; } }
+      c.vx = 0; startAttack(c, pick.k); c.cool = rnd(1.3, 2.4) * (pick.c || 1);
+    }
   }
 }
 
@@ -927,10 +1168,18 @@ function updateFighter(c, dt) {
     }
     case 'attack': {
       const a = c.atk;
-      if (!c.lunged && c.stateT >= a.hit[0] - .02) { c.lunged = true; c.vx = c.face * a.lunge; }
-      c.vx *= Math.exp(-dt * 9);
+      const lt = a.lt !== undefined ? a.lt : a.hit[0] - .02;
+      if (!c.lunged && c.stateT >= lt) { c.lunged = true; c.vx = c.face * a.lunge; }
+      if (a.hop) {                                           // airborne attack: own little jump arc
+        if (!c.hopPh && c.stateT >= a.hopAt) { c.hopPh = 1; c.vz = a.hop; }
+        if (c.hopPh === 1) {
+          c.vz -= 1600 * dt; c.z += c.vz * dt;
+          if (c.z <= 0 && c.vz < 0) { c.z = 0; c.vz = 0; c.hopPh = 2; dust(c.x, c.y, .4); jigKick(c, 0, 700, 1); }
+        }
+      }
+      c.vx *= Math.exp(-dt * (a.hop && c.hopPh !== 2 ? 2.5 : 9));
       checkHits(c);
-      if (c.stateT >= a.dur) { c.state = 'idle'; c.stateT = 0; c.atk = null; c.comboWin = c.isPlayer ? .35 : 0; }
+      if (c.stateT >= a.dur) { c.state = 'idle'; c.stateT = 0; c.atk = null; c.z = 0; c.vz = 0; c.comboWin = c.isPlayer ? .35 : 0; }
       break;
     }
     case 'air': {
@@ -1146,8 +1395,9 @@ function drawHUD() {
   }
   if (!IS_TOUCH) {
     ctx.textAlign = 'center'; ctx.font = '600 12px system-ui,sans-serif'; ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.shadowColor = '#000'; ctx.shadowBlur = 3;
-    if (por) { ctx.fillText('Move: A/D or arrows   Jump: W / Up / Space', HW / 2, HH - 28); ctx.fillText('Punch: J (x3)   Kick: K   R: ragdoll', HW / 2, HH - 12); }
+    if (por) { ctx.fillText('Move: A/D or arrows   Jump: W / Up / Space', HW / 2, HH - 28); ctx.fillText('Punch: J (x3)   Kick: K   R: ragdoll', HW / 2, HH - 12); ctx.fillText('S+J body blow  S+K sweep  1-= set A   Shift+1-= set B  U/I/O/P cycle', HW / 2, HH - 44); }
     else ctx.fillText('Move: A/D or Arrows   Jump: W / Up / Space (+K = flying kick)   Punch: J (x3 combo)   Kick: K (finisher)   R: ragdoll yourself', HW / 2, HH - 10);
+    if (!por) ctx.fillText('S+J body blow   S+K sweep   1-6 / 7 8 9 0 - = : set A punches / kicks   Shift + same keys: set B (new)   U I / O P: cycle A / B', HW / 2, HH - 28);
   }
   ctx.restore();
 }
@@ -1170,7 +1420,7 @@ function resize() {
   VIEW.sat = parseFloat(cs.paddingTop) || 0; VIEW.sab = parseFloat(cs.paddingBottom) || 0;
   VIEW.sal = parseFloat(cs.paddingLeft) || 0; VIEW.sar = parseFloat(cs.paddingRight) || 0;
   const portrait = vh > vw * 1.05;
-  const ctrlH = (IS_TOUCH && portrait) ? Math.round(clamp(vh * .34, 230, 340) + VIEW.sab) : 0;
+  const ctrlH = (IS_TOUCH && portrait) ? Math.round(clamp(vh * .37, 270, 380) + VIEW.sab) : 0;
   const cssW = vw, cssH = vh - ctrlH, dpr = Math.min(window.devicePixelRatio || 1, 2);
   const k = portrait ? cssW / 380 : cssH / 540;             // css px per world unit (portrait shows 380 units across: zoomed in)
   Object.assign(VIEW, { k, dpr, portrait, cssW, cssH, vw: cssW / k, vh: cssH / k });
@@ -1178,8 +1428,13 @@ function resize() {
   cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr);
   // touch control sizing
   const b = portrait ? Math.min(vw * .185, (ctrlH - VIEW.sab) * .31) : clamp(Math.min(vw, vh) * .14, 54, 88);
-  const lift = portrait ? Math.max(12, (ctrlH - VIEW.sab - (2 * b + 12)) / 2) : 14;
+  const lift = portrait ? 10 : 14;
   touchUI.style.setProperty('--b', b + 'px'); touchUI.style.setProperty('--lift', lift + 'px');
+  // move pad: above the d-pad / action cluster in portrait, between them in landscape
+  const mvh = portrait ? 40 : clamp(vh * .1, 28, 38);
+  touchUI.style.setProperty('--mvh', mvh + 'px');
+  touchUI.style.setProperty('--mvw', (portrait ? vw - 16 - VIEW.sal - VIEW.sar : clamp(vw - 2 * (2 * b + 44) - VIEW.sal - VIEW.sar, 250, 460)) + 'px');
+  touchUI.style.setProperty('--mvb', (VIEW.sab + (portrait ? lift + 2 * b + 12 + 10 : 12)) + 'px');
   updateCamera(0, true);
 }
 function updateCamera(dt, snap) {
@@ -1193,24 +1448,54 @@ if (window.visualViewport) visualViewport.addEventListener('resize', resize);
 
 /* ---- input: keyboard ---- */
 const KEYMAP = { ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right', ArrowUp:'jump', KeyW:'jump',
-                 KeyJ:'punch', KeyZ:'punch', KeyK:'kick', KeyX:'kick', Space:'jump', KeyR:'ragdoll' };
+                 KeyJ:'punch', KeyZ:'punch', KeyK:'kick', KeyX:'kick', Space:'jump', KeyR:'ragdoll',
+                 KeyS:'down', ArrowDown:'down', KeyU:'cycP', KeyI:'cycK', KeyO:'cycP2', KeyP:'cycK2',
+                 Digit1:'mv:uppercut', Digit2:'mv:overhand', Digit3:'mv:bodyBlow', Digit4:'mv:palm', Digit5:'mv:elbow', Digit6:'mv:superPunch',
+                 Digit7:'mv:teep', Digit8:'mv:roundhouse', Digit9:'mv:axeKick', Digit0:'mv:sweep', Minus:'mv:rearKick', Equal:'mv:stomp' };
 function press(n) {
   if (n in input) input[n] = 1;
   else if (n === 'ragdoll') ragdollPlayer();
+  else if (n.startsWith('mv:')) { spc.key = n.slice(3); spc.t = T; }
+  else if (n === 'cycP') { spc.key = MOVES_P[spc.ip++ % MOVES_P.length]; spc.t = T; }
+  else if (n === 'cycK') { spc.key = MOVES_K[spc.ik++ % MOVES_K.length]; spc.t = T; }
+  else if (n === 'cycP2') { spc.key = MOVES_P2[spc.ip2++ % MOVES_P2.length]; spc.t = T; }
+  else if (n === 'cycK2') { spc.key = MOVES_K2[spc.ik2++ % MOVES_K2.length]; spc.t = T; }
+  else if (n === 'setToggle') { mvSet ^= 1; relabelPad(); }
+  else if (n === 'mvToggle') { mvPad.classList.toggle('open'); }
   else buf[n] = T;
 }
 function release(n) { if (n in input) input[n] = 0; }
-addEventListener('keydown', e => { const n = KEYMAP[e.code]; if (!n) return; e.preventDefault(); if (!e.repeat) press(n); });
+addEventListener('keydown', e => {
+  let n = KEYMAP[e.code]; if (!n) return; e.preventDefault(); if (e.repeat) return;
+  if (e.shiftKey && n.startsWith('mv:') && MV_B[n.slice(3)]) n = 'mv:' + MV_B[n.slice(3)];     // Shift + number = move set B
+  press(n);
+});
 addEventListener('keyup', e => { const n = KEYMAP[e.code]; if (n) { e.preventDefault(); release(n); } });
 addEventListener('blur', () => { for (const k in input) input[k] = 0; });
 
 /* ---- input: on-screen touch buttons (multi-touch via pointer events) ---- */
 const touchUI = document.getElementById('touch');
 if (IS_TOUCH) touchUI.classList.add('show');
+/* move pad: one button per move; "SET" flips all 12 buttons between set A (original 12) and set B (new 12) */
+const mvPad = document.getElementById('mv');
+const MV_LABEL = { uppercut:'UPPER', overhand:'OVER', bodyBlow:'BODY', palm:'PALM', elbow:'ELBOW', superPunch:'SUPER',
+  teep:'TEEP', roundhouse:'ROUND', axeKick:'AXE', sweep:'SWEEP', rearKick:'REAR', stomp:'STOMP',
+  flurry:'FLURRY', lungeStraight:'LUNGE', doubleHammer:'HAMMER', risingDragon:'DRAGON', spinBackhand:'BACKH', weaveCounter:'WEAVE',
+  snapKick:'SNAP', twinKick:'TWIN', skyRiser:'SKY', flyingKnee:'KNEE', dropKick:'DROP', backstepKick:'STEP' };
+let mvSet = 1;                                              // start on set B (the new moves)
+mvPad.innerHTML = '<div class="btn" id="bSet" data-k="setToggle"></div>' +
+  [0,1,2,3,4,5].map(i => `<div class="btn mp" data-i="${i}"></div>`).join('') + [0,1,2,3,4,5].map(i => `<div class="btn mk" data-i="${i}"></div>`).join('');
+function relabelPad() {
+  const P_ = mvSet ? MOVES_P2 : MOVES_P, K_ = mvSet ? MOVES_K2 : MOVES_K;
+  mvPad.querySelectorAll('.mp').forEach(b => { const k = P_[+b.dataset.i]; b.dataset.k = 'mv:' + k; b.textContent = MV_LABEL[k]; });
+  mvPad.querySelectorAll('.mk').forEach(b => { const k = K_[+b.dataset.i]; b.dataset.k = 'mv:' + k; b.textContent = MV_LABEL[k]; });
+  document.getElementById('bSet').innerHTML = `SET<br><b style="font-size:1.5em">${mvSet ? 'B' : 'A'}</b><br>tap`;
+}
+relabelPad();
+if (IS_TOUCH && innerHeight > innerWidth * 1.05) mvPad.classList.add('open');
 touchUI.querySelectorAll('.btn').forEach(b => {
-  const n = b.dataset.k;
-  b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('on'); press(n); });
-  const up = e => { e.preventDefault(); b.classList.remove('on'); release(n); };
+  b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('on'); press(b.dataset.k); });
+  const up = e => { e.preventDefault(); b.classList.remove('on'); release(b.dataset.k); };
   b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
   b.addEventListener('contextmenu', e => e.preventDefault());
 });
