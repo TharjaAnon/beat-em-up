@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Beat 'Em Up">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#0b0710">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Beat 'Em Up 0.2 - Ragdoll + Jiggle Prototype</title>
+<style>
+  html,body{margin:0;padding:0;width:100%;height:100%;background:#0b0710;overflow:hidden;position:fixed;inset:0;touch-action:none;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
+    -webkit-text-size-adjust:none;text-size-adjust:none;overscroll-behavior:none}
+  canvas{position:fixed;left:0;top:0;display:block;touch-action:none;-webkit-user-select:none;user-select:none}
+  /* hidden probe: lets JS read the safe-area insets */
+  #sa{position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;
+    padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+  #touch{position:fixed;inset:0;pointer-events:none;display:none;--b:88px;--lift:16px;
+    --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
+  #touch.show{display:block}
+  .btn{position:absolute;box-sizing:border-box;border-radius:50%;pointer-events:auto;touch-action:none;
+    width:var(--b);height:var(--b);background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.42);color:#fff;
+    font:800 calc(var(--b)*.24)/1 system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;
+    text-shadow:0 1px 3px #000;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  .btn.on{background:rgba(255,110,160,.6);border-color:#fff;transform:scale(.95)}
+  .dp{position:absolute;left:calc(var(--sal) + 14px);bottom:calc(var(--sab) + var(--lift));width:calc(var(--b)*2 + 14px);height:var(--b);pointer-events:none}
+  .dp .btn{border-radius:26%;top:0;font-size:calc(var(--b)*.36)}
+  #bL{left:0}#bR{right:0}
+  .ac{position:absolute;right:calc(var(--sar) + 14px);bottom:calc(var(--sab) + var(--lift));width:calc(var(--b)*2 + 12px);height:calc(var(--b)*2 + 12px);pointer-events:none}
+  #bJ{left:calc(var(--b)*.5 + 6px);top:0;background:rgba(150,255,170,.22)}
+  #bP{left:0;bottom:0;background:rgba(255,140,100,.26)}
+  #bK{right:0;bottom:0;background:rgba(120,170,255,.26)}
+  #bR2{right:calc(var(--sar) + 10px);top:calc(var(--sat) + 62px);width:44px;height:44px;font-size:15px;background:rgba(255,255,255,.1)}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="sa"></div>
+<div id="touch">
+  <div class="dp">
+    <div class="btn" id="bL" data-k="left">&#9664;</div>
+    <div class="btn" id="bR" data-k="right">&#9654;</div>
+  </div>
+  <div class="ac">
+    <div class="btn" id="bJ" data-k="jump">JUMP</div>
+    <div class="btn" id="bP" data-k="punch">PUNCH</div>
+    <div class="btn" id="bK" data-k="kick">KICK</div>
+  </div>
+  <div class="btn" id="bR2" data-k="ragdoll">R</div>
+</div>
+
+<script>
+/* ==========================================================================
+   BEAT 'EM UP 0.2  -  2D side-scroller, ragdoll + jiggle physics, portrait-first (single file)
+   --------------------------------------------------------------------------
+   Layout of this file
+     1. constants / helpers
+     2. rig:  skeleton dimensions, poses, forward-kinematics (FK)
+     3. animation data (keyframed attack poses, walk cycle, etc.)
+     4. ragdoll:  verlet points + constraints
+     5. drawing:  filled/shaded body parts, hair, face, background, HUD
+     6. fighters: player input, enemy AI, combat, hit effects
+     7. main loop, input (keyboard + touch)
+   Every character is one skeleton of joints.  FK poses and the ragdoll both
+   produce the SAME joint structure (J) so a single renderer draws either.
+   ========================================================================== */
+(() => {
+'use strict';
+
+/* ---------------------------------------------------------------- 1. setup */
+const W = 960, H = 540;                       // design resolution of the background art
+const GROUND_Y = 452;                         // strictly 2D: everyone stands on this one ground line
+const WORLD_W = 2400;                         // scrolling street length
+const X_MIN = 50, X_MAX = WORLD_W - 50;
+// camera / layout info, filled in by resize()
+const VIEW = { k: 1, dpr: 1, vw: W, vh: H, portrait: false, cssW: W, cssH: H, sat: 0, sab: 0, sal: 0, sar: 0 };
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const TAU = Math.PI * 2;
+
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp  = (a, b, t) => a + (b - a) * t;
+const rnd   = (a, b) => a + Math.random() * (b - a);
+const ease  = t => t * t * (3 - 2 * t);                 // smoothstep
+const sgn   = v => v < 0 ? -1 : 1;
+
+/* colour helper: lighten (+) / darken (-) a #rrggbb colour, memoised */
+const _mc = {};
+function mix(hex, a) {
+  const k = hex + a; if (_mc[k]) return _mc[k];
+  const n = parseInt(hex.slice(1), 16);
+  let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  const t = a >= 0 ? 255 : 0, w = Math.abs(a);
+  r = Math.round(lerp(r, t, w)); g = Math.round(lerp(g, t, w)); b = Math.round(lerp(b, t, w));
+  return _mc[k] = `rgb(${r},${g},${b})`;
+}
+
+/* ------------------------------------------------------------------ 2. rig */
+// Body dimensions at scale 1 (screen pixels). Slightly big head = anime-ish.
+const D = { thigh: 40, shin: 38, torso: 36, headDist: 19, headR: 15, uarm: 26, farm: 24, foot: 5 };
+
+/* A POSE is a plain object of numbers (so it can be interpolated).
+   Limb angles are measured from "hanging straight down", positive = swinging
+   forward (the direction the fighter faces).
+     lean  torso forward lean       head  extra head tilt        hx  pelvis shift (px)
+     aF1/aF2  front arm: shoulder angle / elbow flexion
+     aB1/aB2  back arm
+     lF1/lF2  front leg: hip angle / knee flexion (shin = hip - knee)
+     lB1/lB2  back leg
+     bFront   1 = draw the back arm in front of the torso (cross punch)       */
+const IDLE = { hx:0, lean:.12, head:-.05, aF1:.95, aF2:1.65, aB1:.55, aB2:1.95,
+               lF1:.32, lF2:.30, lB1:-.26, lB2:.25, bFront:0 };
+const mk = o => Object.assign({}, IDLE, o);
+function lerpPose(a, b, t) {
+  const o = {}; for (const k in IDLE) o[k] = lerp(a[k], b[k], t); return o;
+}
+
+/* ---- keyframed animations -------------------------------------------------
+   keys: [time, partialPose] -- merged onto IDLE and smoothstep-interpolated.  */
+const STRIKE_JAB   = { aF1:1.5, aF2:.05, lean:.28, hx:12, lF1:.66, lF2:.46, lB1:-.5, lB2:.1, head:-.15 };
+const STRIKE_CROSS = { bFront:1, aB1:1.5, aB2:.05, lean:.36, hx:16, aF1:.5, aF2:2.1, lF1:.72, lF2:.6, lB1:-.62, lB2:.32, head:-.18 };
+const STRIKE_HOOK  = { aF1:1.85, aF2:-.1, lean:.48, hx:22, lF1:.85, lF2:.7, lB1:-.72, lB2:.2, aB1:-.6, aB2:.9, head:-.2 };
+const STRIKE_KICK  = { lean:-.40, head:.12, lF1:1.52, lF2:.03, lB1:-.2, lB2:.15, aF1:.1, aF2:.9, aB1:-1.1, aB2:.2, hx:-6 };
+const WIND_KICK    = { lean:-.12, lF1:.95, lF2:1.75, lB1:-.1, lB2:.1, aF1:.4, aF2:1.4, aB1:-.3, aB2:.8, hx:-4 };
+
+const ATK = {
+  jab:   { dur:.30, hit:[.10,.17], reach:80, dmg:8,  kb:140, stun:.32, hs:.05, shake:3,  lunge:140,
+           keys:[[0,{}],[.06,{aF1:.4,aF2:2.3,lean:.05,hx:-3}],[.11,STRIKE_JAB],[.17,STRIKE_JAB],[.30,{}]] },
+  cross: { dur:.34, hit:[.12,.19], reach:84, dmg:9,  kb:170, stun:.34, hs:.06, shake:4,  lunge:160,
+           keys:[[0,{}],[.07,{bFront:1,aB1:.1,aB2:2.2,lean:-.02,hx:-6,aF1:1,aF2:1.9}],[.125,STRIKE_CROSS],[.19,STRIKE_CROSS],[.34,{}]] },
+  hook:  { dur:.52, hit:[.20,.28], reach:88, dmg:12, kb:360, stun:.5,  hs:.10, shake:7,  lunge:220, strong:true,
+           keys:[[0,{}],[.10,{aF1:-.9,aF2:.9,lean:-.12,hx:-8,lF1:.5,lF2:.9,lB1:-.5,lB2:.5}],[.21,STRIKE_HOOK],[.29,STRIKE_HOOK],[.52,{}]] },
+  kick:  { dur:.58, hit:[.18,.28], reach:104, dmg:14, kb:420, stun:.5, hs:.11, shake:7, lunge:90, finisher:true,
+           keys:[[0,{}],[.12,WIND_KICK],[.20,STRIKE_KICK],[.30,STRIKE_KICK],[.58,{}]] },
+  // enemy attacks: same body animation, slower wind-up so you can read them
+  eJab:  { dur:.78, hit:[.44,.52], reach:76, dmg:7,  kb:150, stun:.3, hs:.05, shake:3, lunge:90, enemy:true,
+           keys:[[0,{}],[.38,{aF1:.3,aF2:2.4,lean:.02,hx:-7}],[.45,STRIKE_JAB],[.53,STRIKE_JAB],[.78,{}]] },
+  eKick: { dur:.95, hit:[.52,.62], reach:98, dmg:10, kb:260, stun:.4, hs:.07, shake:5, lunge:40, enemy:true,
+           keys:[[0,{}],[.46,WIND_KICK],[.54,STRIKE_KICK],[.64,STRIKE_KICK],[.95,{}]] },
+};
+// static poses
+const POSE_HURT   = mk({ lean:-.30, head:.35, hx:-8, aF1:-.4, aF2:.6, aB1:-.9, aB2:.5, lF1:.25, lF2:.55, lB1:-.5, lB2:.5 });
+const POSE_JUMP   = mk({ lean:.05, head:0, aF1:1.8, aF2:.6, aB1:1.4, aB2:.8, lF1:.9, lF2:1.4, lB1:-.2, lB2:1.2 });
+const POSE_AIRKICK= mk({ lean:-.5, head:.1, aF1:.3, aF2:.9, aB1:-1.0, aB2:.3, lF1:1.45, lF2:.04, lB1:.6, lB2:1.7 });
+const POSE_CROUCH = mk({ lean:.55, head:.25, hx:4, aF1:.5, aF2:1.2, aB1:.2, aB2:1.0, lF1:1.2, lF2:2.1, lB1:.85, lB2:2.2 });
+
+function sampleKeys(keys, t) {
+  if (t <= keys[0][0]) return mk(keys[0][1]);
+  for (let i = 1; i < keys.length; i++) {
+    if (t <= keys[i][0]) {
+      const a = keys[i-1], b = keys[i];
+      return lerpPose(mk(a[1]), mk(b[1]), ease((t - a[0]) / (b[0] - a[0])));
+    }
+  }
+  return mk(keys[keys.length-1][1]);
+}
+function walkPose(ph) {
+  // two legs half a cycle apart; knee flexes while the leg swings forward
+  const leg = p => ({ h: .62 * Math.sin(p), k: .18 + 1.0 * Math.max(0, Math.cos(p)) * (.55 + .45 * Math.cos(p)) });
+  const f = leg(ph), b = leg(ph + Math.PI);
+  return mk({ lean:.2, head:-.08,
+    lF1:f.h, lF2:f.k, lB1:b.h, lB2:b.k,
+    aF1:.75 - .35*Math.sin(ph), aF2:1.6, aB1:.45 + .3*Math.sin(ph), aB2:1.9 });
+}
+
+/* Forward kinematics: pose -> world joint positions.
+   Pelvis is the root; afterwards the whole figure is shifted so the lowest
+   boot sits exactly on the ground (minus jump height z). */
+function solveFK(c) {
+  const S = c.S, f = c.face, p = c.pose;
+  const dir = a => ({ x: Math.sin(a) * f, y: Math.cos(a) });          // limb direction from angle
+  const pel = { x: p.hx * f * S, y: 0 };
+  const neck = { x: pel.x + Math.sin(p.lean) * f * D.torso * S, y: -Math.cos(p.lean) * D.torso * S };
+  const ha = p.lean + p.head;
+  const head = { x: neck.x + Math.sin(ha) * f * D.headDist * S, y: neck.y - Math.cos(ha) * D.headDist * S };
+  const arm = (a1, a2) => {
+    const d1 = dir(a1), e = { x: neck.x + d1.x * D.uarm * S, y: neck.y + d1.y * D.uarm * S };
+    const d2 = dir(a1 + a2);
+    return [e, { x: e.x + d2.x * D.farm * S, y: e.y + d2.y * D.farm * S }];
+  };
+  const leg = (l1, l2) => {
+    const d1 = dir(l1), k = { x: pel.x + d1.x * D.thigh * S, y: d1.y * D.thigh * S };
+    const d2 = dir(l1 - l2);
+    return [k, { x: k.x + d2.x * D.shin * S, y: k.y + d2.y * D.shin * S }];
+  };
+  const [elF, haF] = arm(p.aF1, p.aF2), [elB, haB] = arm(p.aB1, p.aB2);
+  const [knF, anF] = leg(p.lF1, p.lF2), [knB, anB] = leg(p.lB1, p.lB2);
+  const low = Math.max(anF.y, anB.y) + D.foot * S;
+  const ox = c.x, oy = c.y - c.z - low;
+  const J = { pelvis:pel, neck, head, elF, haF, elB, haB, knF, anF, knB, anB };
+  for (const k in J) { J[k] = { x: J[k].x + ox, y: J[k].y + oy }; }
+  J.toeF = toeFK(J.knF, J.anF, f); J.toeB = toeFK(J.knB, J.anB, f);
+  return J;
+}
+function toeFK(kn, an, f) {                // toe direction = shin direction rotated 90deg toward facing
+  const dx = an.x - kn.x, dy = an.y - kn.y, L = Math.hypot(dx, dy) || 1;
+  return { x: f * dy / L, y: -f * dx / L };
+}
+
+/* ------------------------------------------------------------- 4. ragdoll */
+// point order inside a ragdoll
+const RP = { pelvis:0, neck:1, head:2, elF:3, haF:4, elB:5, haB:6, knF:7, anF:8, knB:9, anB:10 };
+const R_RADIUS = [8, 8, 13, 4, 5, 4, 5, 5, 5, 5, 5];          // collision radius per point
+const R_VEL    = [1, 1, 1.25, .9, .75, .9, .75, .8, .5, .8, .5];  // how strongly each point gets the launch
+const RH = 1 / 120;                                         // fixed ragdoll sub-step
+
+function makeRagdoll(c, dir, power, up) {
+  const J = c.joints, S = c.S;
+  const names = ['pelvis','neck','head','elF','haF','elB','haB','knF','anF','knB','anB'];
+  const pts = names.map((n, i) => {
+    const p = J[n];
+    const vx = (c.vx + dir * power) * R_VEL[i] + rnd(-30, 30);
+    const vy = -up * (i === 2 ? 1.1 : i >= 7 ? .75 : 1) + rnd(-30, 30);
+    return { x: p.x, y: p.y, px: p.x - vx * RH, py: p.y - vy * RH, r: R_RADIUS[i] * S };
+  });
+  // spin: push head one way and feet the other so it tumbles
+  pts[RP.head].px -= dir * 3.2; pts[RP.anF].px += dir * 2.4; pts[RP.anB].px += dir * 2.4;
+  const rest = (a, b) => Math.hypot(pts[a].x - pts[b].x, pts[a].y - pts[b].y);
+  const L = { torso: D.torso * S, head: D.headDist * S, ua: D.uarm * S, fa: D.farm * S, th: D.thigh * S, sh: D.shin * S };
+  return { pts, S, face: c.face, floor: c.y, acc: 0, t: 0, L,
+    sticks: [
+      [1,0,L.torso],[2,1,L.head],[3,1,L.ua],[4,3,L.fa],[5,1,L.ua],[6,5,L.fa],
+      [7,0,L.th],[8,7,L.sh],[9,0,L.th],[10,9,L.sh] ],
+    mins: [                      // joint-limit style minimum distances (stops limbs folding through the body)
+      [2,0,L.torso + L.head * .55],[8,0,(L.th + L.sh) * .28],[10,0,(L.th + L.sh) * .28],
+      [4,1,L.ua * .35],[6,1,L.ua * .35],[8,10,7 * S],[7,9,8 * S],[4,6,6 * S] ] };
+}
+
+function stepRagdoll(r, h) {
+  const pts = r.pts, G = 2000;
+  const imp = new Array(pts.length);
+  for (let i = 0; i < pts.length; i++) {            // verlet integrate
+    const p = pts[i];
+    const vx = (p.x - p.px) * .999, vy = (p.y - p.py) * .999;
+    p.px = p.x; p.py = p.y;
+    p.x += vx; p.y += vy + G * h * h;
+    imp[i] = p.y - p.py;                            // vertical speed (px/step) before collisions
+  }
+  const fl = r.floor;
+  for (let it = 0; it < 8; it++) {
+    for (const [a, b, len] of r.sticks) {           // rigid bones
+      const A = pts[a], B = pts[b]; let dx = B.x - A.x, dy = B.y - A.y;
+      const d = Math.hypot(dx, dy) || .0001, k = (d - len) / d * .5; dx *= k; dy *= k;
+      A.x += dx; A.y += dy; B.x -= dx; B.y -= dy;
+    }
+    for (const [a, b, len] of r.mins) {             // minimum distances
+      const A = pts[a], B = pts[b]; let dx = B.x - A.x, dy = B.y - A.y;
+      const d = Math.hypot(dx, dy) || .0001;
+      if (d < len) { const k = (d - len) / d * .5; dx *= k; dy *= k; A.x += dx; A.y += dy; B.x -= dx; B.y -= dy; }
+    }
+    // knees only bend forward, elbows only bend backward (relative to torso facing)
+    const P = pts[0], N = pts[1];
+    let tx = N.x - P.x, ty = N.y - P.y; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+    const fx = -ty * r.face, fy = tx * r.face;
+    bend(pts[0], pts[7], pts[8], fx, fy, 1); bend(pts[0], pts[9], pts[10], fx, fy, 1);
+    bend(pts[1], pts[3], pts[4], fx, fy, -1); bend(pts[1], pts[5], pts[6], fx, fy, -1);
+    for (const p of pts) {                          // floor + walls
+      if (p.y > fl - p.r) p.y = fl - p.r;
+      if (p.x < 20) p.x = 20; else if (p.x > WORLD_W - 20) p.x = WORLD_W - 20;
+    }
+  }
+  for (let i = 0; i < pts.length; i++) {            // bounce + friction after solving
+    const p = pts[i];
+    if (p.y >= fl - p.r - .01) {
+      if (imp[i] > 1.2) {
+        if (imp[i] / h > 520 && (i <= 2) && r.dustCd <= 0) { r.dustCd = .12; dust(p.x, fl, Math.min(1, imp[i] / h / 1200)); }
+        p.py = p.y + imp[i] * .38;                   // restitution
+      } else p.py = p.y;
+      p.px = p.x - (p.x - p.px) * .86;               // ground friction
+    }
+  }
+}
+function bend(root, knee, end, fx, fy, sign) {
+  const mx = (root.x + end.x) / 2, my = (root.y + end.y) / 2;
+  const off = ((knee.x - mx) * fx + (knee.y - my) * fy) * sign;
+  if (off < -1.5) {
+    const k = (-off - 1.5) * .35 * sign;
+    knee.x += fx * k; knee.y += fy * k; end.x -= fx * k * .5; end.y -= fy * k * .5;
+  }
+}
+function ragJoints(r) {
+  const p = r.pts;
+  const J = { pelvis:p[0], neck:p[1], head:p[2], elF:p[3], haF:p[4], elB:p[5], haB:p[6], knF:p[7], anF:p[8], knB:p[9], anB:p[10] };
+  // toes: perpendicular to shin, on the side facing the torso front
+  let tx = p[1].x - p[0].x, ty = p[1].y - p[0].y; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+  const fx = -ty * r.face, fy = tx * r.face;
+  const toe = (k, a) => {
+    const dx = a.x - k.x, dy = a.y - k.y, L = Math.hypot(dx, dy) || 1;
+    let x = dy / L, y = -dx / L; if (x * fx + y * fy < 0) { x = -x; y = -y; }
+    return { x, y };
+  };
+  J.toeF = toe(p[7], p[8]); J.toeB = toe(p[9], p[10]);
+  return J;
+}
+
+/* ----------------------------------------------------------------- 5. draw */
+/* --- generic path helpers --- */
+function smoothClosed(c, pts) {                 // smooth closed curve through edge mid-points
+  const n = pts.length;
+  c.beginPath();
+  c.moveTo((pts[n-1].x + pts[0].x) / 2, (pts[n-1].y + pts[0].y) / 2);
+  for (let i = 0; i < n; i++) {
+    const p = pts[i], q = pts[(i + 1) % n];
+    c.quadraticCurveTo(p.x, p.y, (p.x + q.x) / 2, (p.y + q.y) / 2);
+  }
+  c.closePath();
+}
+/* tapered, slightly bulging limb capsule from A to B.  Returns nothing; it
+   fills (with a cross-limb shading gradient) and outlines in one go. */
+function limb(c, A, B, ra, rb, col, o) {
+  o = o || {};
+  const dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy) || 1;
+  const ux = dx / L, uy = dy / L; let nx = -uy, ny = ux;
+  const th = Math.atan2(dy, dx), bulge = o.bulge || 1.08;
+  const cc = 2 * ((ra + rb) / 2) * bulge - (ra + rb) / 2;       // control offset for bulge
+  const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2;
+  c.beginPath();
+  c.moveTo(A.x + nx * ra, A.y + ny * ra);
+  c.quadraticCurveTo(mx + nx * cc, my + ny * cc, B.x + nx * rb, B.y + ny * rb);
+  if (o.flatB) c.lineTo(B.x - nx * rb, B.y - ny * rb); else c.arc(B.x, B.y, rb, th + Math.PI / 2, th - Math.PI / 2, true);
+  c.quadraticCurveTo(mx - nx * cc, my - ny * cc, A.x - nx * ra, A.y - ny * ra);
+  if (o.flatA) c.lineTo(A.x + nx * ra, A.y + ny * ra); else c.arc(A.x, A.y, ra, th - Math.PI / 2, th + Math.PI / 2, true);
+  c.closePath();
+  if (nx * .35 + ny * -.9 < 0) { nx = -nx; ny = -ny; }          // light from upper-front
+  const r = Math.max(ra, rb);
+  const g = c.createLinearGradient(mx + nx * r, my + ny * r, mx - nx * r, my - ny * r);
+  g.addColorStop(0, mix(col, .28)); g.addColorStop(.45, col); g.addColorStop(1, mix(col, -.32));
+  c.fillStyle = g; c.fill();
+  if (!o.noLine) c.stroke();
+}
+const lp = (a, b, t) => ({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t) });
+
+/* ---- soft-body secondary motion ("jiggle") -------------------------------
+   Every soft part is a damped spring that chases an anchor on the skeleton.
+   Damping acts on velocity RELATIVE to the anchor, so only acceleration (starts,
+   stops, jumps, landings, hits, ragdoll tumbles) excites it. A low damping ratio
+   gives the overshoot / wobble; maxD keeps it from getting absurd.            */
+const SPRING_G = 900;
+function mkSpring() { return { x: 0, y: 0, vx: 0, vy: 0, ax: 0, ay: 0, pax: 0, pay: 0, init: false }; }
+function stepSpring(s, ax, ay, dt, k, zeta, maxD) {
+  if (!s.init) { s.x = s.pax = ax; s.y = s.pay = ay; s.vx = s.vy = 0; s.init = true; }
+  const ay0 = ay, il = dt > 1e-5 ? 1 / dt : 0;
+  const avx = clamp((ax - s.pax) * il, -2500, 2500), avy = clamp((ay0 - s.pay) * il, -2500, 2500);
+  s.pax = ax; s.pay = ay0; s.ax = ax;
+  const w = Math.sqrt(k), d = 2 * zeta * w;
+  ay += SPRING_G / k;                    // gravity acts on the soft part: it sags at rest, floats in free-fall
+  s.ay = ay;
+  const n = Math.max(1, Math.ceil(dt * 240)), h = dt / n;
+  for (let i = 0; i < n; i++) {
+    s.vx += (k * (ax - s.x) - d * (s.vx - avx)) * h;
+    s.vy += (k * (ay - s.y) - d * (s.vy - avy)) * h;
+    s.x += s.vx * h; s.y += s.vy * h;
+  }
+  const ox = s.x - ax, oy = s.y - ay, m = Math.hypot(ox, oy);
+  if (m > maxD) {                       // soft stop: clamp position, drop only the outward part of the relative velocity
+    const ux = ox / m, uy = oy / m;
+    s.x = ax + ux * maxD; s.y = ay + uy * maxD;
+    let rx = s.vx - avx, ry = s.vy - avy; const dot = rx * ux + ry * uy;
+    if (dot > 0) { rx -= ux * dot * 1.3; ry -= uy * dot * 1.3; }
+    s.vx = avx + rx; s.vy = avy + ry;
+  }
+}
+const sOff = (s, g) => ({ x: (s.x - s.ax) * g, y: (s.y - s.ay) * g });
+function makeJig() {
+  return { bust: mkSpring(), belly: mkSpring(), hip: mkSpring(), hemF: mkSpring(), hemB: mkSpring(), lock: mkSpring() };
+}
+function resetJig(c) {
+  c.jig = makeJig(); c.hair.init = false; if (c.sash) c.sash.init = false;
+}
+/* shove all soft parts (hits, launches, landings) */
+function jigKick(c, vx, vy, k) {
+  k = k || 1;
+  for (const key in c.jig) { const s = c.jig[key]; s.vx += vx * k; s.vy += vy * k; }
+  kickChain(c.hair, vx * k, vy * k); if (c.sash) kickChain(c.sash, vx * k, vy * k);
+}
+/* torso coordinate frame: P(t,s) = point t along pelvis->neck, s px toward the front */
+function torsoFrame(J, f, S) {
+  let tx = J.neck.x - J.pelvis.x, ty = J.neck.y - J.pelvis.y; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+  const front = { x: -ty * f, y: tx * f };
+  return { front, P: (t, s) => ({ x: J.pelvis.x + (J.neck.x - J.pelvis.x) * t + front.x * s * S,
+                                  y: J.pelvis.y + (J.neck.y - J.pelvis.y) * t + front.y * s * S }) };
+}
+const headAngleOf = J => Math.atan2(J.head.x - J.neck.x, -(J.head.y - J.neck.y));
+function updateJig(c, dt) {
+  if (dt <= 0) return;
+  const J = c.joints, S = c.S, jg = c.jig, F = torsoFrame(J, c.face, S);
+  let a = F.P(.64, 10.8); stepSpring(jg.bust,  a.x, a.y, dt, 330, .13, 7);       // bust: bouncy
+  a = F.P(.30, 7);        stepSpring(jg.belly, a.x, a.y, dt, 270, .20, 5);       // crop-top hem / midriff
+  a = F.P(0, -9);         stepSpring(jg.hip,   a.x, a.y, dt, 240, .17, 6.5);     // hips
+  a = lp(J.pelvis, J.knF, .42); stepSpring(jg.hemF, a.x, a.y, dt, 200, .16, 9);   // shorts hems
+  a = lp(J.pelvis, J.knB, .42); stepSpring(jg.hemB, a.x, a.y, dt, 200, .16, 9);
+  a = ponyLocalToWorld(c, headAngleOf(J), -4, 12); stepSpring(jg.lock, a.x, a.y, dt, 150, .12, 11);  // hair locks / bangs
+  updateHair(c, dt); updateSash(c, dt);
+}
+function lockOffset(c, ang) {
+  const s = c.jig.lock, ox = (s.x - s.ax) * 1.3, oy = (s.y - s.ay) * 1.3, ca = Math.cos(ang), sa = Math.sin(ang);
+  return { x: (ox * ca + oy * sa) * c.face, y: -ox * sa + oy * ca };
+}
+
+/* ----- one fighter ----- */
+function drawFighter(c) {
+  const J = c.joints, S = c.S, o = c.outfit, f = c.face, jg = c.jig;
+  ctx.save();
+  ctx.globalAlpha = c.alpha * (c.invuln > 0 && c.state !== 'ragdoll' ? (Math.sin(T * 50) > 0 ? 1 : .45) : 1);
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.strokeStyle = o.outline; ctx.lineWidth = 2 * S;
+
+  const F = torsoFrame(J, f, S), front = F.front;
+  const headAng = headAngleOf(J);
+
+  if (c.sash) drawSash(c);
+  if (c.hairOn) drawPony(c, headAng);
+
+  const arm = (el, ha, sh) => {
+    limb(ctx, sh, el, 5.0 * S, 4.1 * S, o.skin);
+    const mid = lp(el, ha, .5);
+    limb(ctx, el, ha, 4.1 * S, 3.5 * S, o.skin);
+    limb(ctx, mid, ha, 4.4 * S, 4.0 * S, o.glove, { flatA: true });       // fingerless glove
+    ctx.beginPath(); ctx.arc(ha.x, ha.y, 4.9 * S, 0, TAU);                 // fist
+    ctx.fillStyle = o.glove; ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(ha.x - front.x * 1.3 * S, ha.y - front.y * 1.3 * S - 1 * S, 1.6 * S, 0, TAU);
+    ctx.fillStyle = mix(o.glove, .45); ctx.fill();
+  };
+  const leg = (hip, kn, an, toe, hem) => {
+    const lp1 = o.longPants;
+    limb(ctx, hip, kn, 9.6 * S, 6.6 * S, lp1 ? o.bottom : o.skin, { bulge: 1.12 });
+    limb(ctx, kn, an, 6.4 * S, 4.7 * S, lp1 ? o.bottom : o.skin, { bulge: 1.18 });
+    if (!lp1) {                                           // shorts leg opening: its end is the hem spring, so it lags & flutters
+      limb(ctx, hip, { x: hem.x, y: hem.y }, 10.4 * S, 9.2 * S + Math.hypot(hem.x - hem.ax, hem.y - hem.ay) * .12, o.bottom, { flatB: true, bulge: 1.02 });
+    } else {                                              // pants: loose cuff at the boot
+      const cf = lp(an, kn, .5); limb(ctx, cf, lp(an, kn, .86), 6.8 * S, 5.6 * S, o.bottom, { flatA: true, flatB: true, noLine: true });
+    }
+    const bh = o.bootH;                                   // boot shaft
+    limb(ctx, lp(an, kn, bh), an, 5.9 * S, 5.2 * S, o.boots, { flatA: true, bulge: 1.04 });
+    const cA = lp(an, kn, bh);
+    ctx.save(); ctx.strokeStyle = o.bootTrim; ctx.lineWidth = 1.6 * S;
+    const sx = kn.x - an.x, sy = kn.y - an.y, sl = Math.hypot(sx, sy) || 1, px = -sy / sl, py = sx / sl;
+    ctx.beginPath(); ctx.moveTo(cA.x + px * 5.6 * S, cA.y + py * 5.6 * S); ctx.lineTo(cA.x - px * 5.6 * S, cA.y - py * 5.6 * S); ctx.stroke();
+    ctx.restore();
+    // foot (local frame: x = toe direction, y = down the shin)
+    const dx = an.x - kn.x, dy = an.y - kn.y, dl = Math.hypot(dx, dy) || 1;
+    ctx.save();
+    ctx.transform(toe.x * S, toe.y * S, dx / dl * S, dy / dl * S, an.x, an.y);
+    ctx.beginPath();
+    ctx.moveTo(-6.5, -2.5); ctx.lineTo(-6.5, 4.4); ctx.quadraticCurveTo(-6.5, 5.6, -5, 5.6); ctx.lineTo(11, 5.6);
+    ctx.quadraticCurveTo(15, 5.4, 14.6, 2.6); ctx.quadraticCurveTo(12, -.5, 6, -2.5); ctx.closePath();
+    const g = ctx.createLinearGradient(0, -3, 0, 6); g.addColorStop(0, mix(o.boots, .22)); g.addColorStop(1, mix(o.boots, -.3));
+    ctx.fillStyle = g; ctx.lineWidth = 2; ctx.fill(); ctx.stroke();
+    ctx.fillStyle = o.sole; ctx.fillRect(-6, 4.2, 20, 1.8);
+    ctx.restore();
+  };
+  const torso = () => {
+    const P = F.P, GN = 1.7;                               // GN = visual gain on the jiggle
+    const ob = sOff(jg.bust, GN), obl = sOff(jg.belly, GN), oh = sOff(jg.hip, GN);
+    const A = (p, off, k) => ({ x: p.x + off.x * k, y: p.y + off.y * k });
+    const outline = [A(P(-.09,0),oh,.5), A(P(-.03,9.8),oh,.55), A(P(.26,7),obl,1), A(P(.62,10.8),ob,1), A(P(.88,7.4),ob,.45),
+                     P(1.03,4.5), P(1.03,-5), P(.86,-7.4), A(P(.55,-6.6),ob,.2), A(P(.27,-6.8),obl,.4), A(P(-.03,-10.2),oh,1)];
+    smoothClosed(ctx, outline);
+    const g = ctx.createLinearGradient(P(.5,12).x, P(.5,12).y, P(.5,-9).x, P(.5,-9).y);
+    g.addColorStop(0, mix(o.skin, .25)); g.addColorStop(.5, o.skin); g.addColorStop(1, mix(o.skin, -.3));
+    ctx.fillStyle = g; ctx.fill();
+    ctx.save(); ctx.clip();
+    // cropped top (hem bounces with the belly spring)
+    const hemY = .44;
+    const a = A(P(hemY,-30),obl,.7), b = A(P(hemY,30),obl,.7), cc = P(1.2,30), d = P(1.2,-30), hc = A(P(hemY - .05,0),obl,1.5);
+    ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.quadraticCurveTo(hc.x, hc.y, b.x,b.y); ctx.lineTo(cc.x,cc.y); ctx.lineTo(d.x,d.y); ctx.closePath();
+    const g2 = ctx.createLinearGradient(P(.7,12).x, P(.7,12).y, P(.7,-9).x, P(.7,-9).y);
+    g2.addColorStop(0, mix(o.top, .22)); g2.addColorStop(.5, o.top); g2.addColorStop(1, mix(o.top, -.32));
+    ctx.fillStyle = g2; ctx.fill();
+    ctx.strokeStyle = o.topTrim; ctx.lineWidth = 2.4 * S;
+    const s1 = A(P(.76,-30),ob,.8), s2 = A(P(.76,30),ob,.8);
+    ctx.beginPath(); ctx.moveTo(s1.x, s1.y); ctx.lineTo(s2.x, s2.y); ctx.stroke();
+    ctx.strokeStyle = mix(o.top, -.45); ctx.lineWidth = 1.2 * S;
+    ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.quadraticCurveTo(hc.x, hc.y, b.x,b.y); ctx.stroke();
+    // shorts / pants
+    ctx.beginPath(); const e = P(-.3,-30), h2 = P(-.3,30), i2 = A(P(.15,30),oh,.4), j2 = A(P(.15,-30),oh,.4);
+    ctx.moveTo(e.x,e.y); ctx.lineTo(h2.x,h2.y); ctx.lineTo(i2.x,i2.y); ctx.lineTo(j2.x,j2.y); ctx.closePath();
+    const g3 = ctx.createLinearGradient(P(.05,12).x, P(.05,12).y, P(.05,-11).x, P(.05,-11).y);
+    g3.addColorStop(0, mix(o.bottom, .2)); g3.addColorStop(.5, o.bottom); g3.addColorStop(1, mix(o.bottom, -.3));
+    ctx.fillStyle = g3; ctx.fill();
+    ctx.strokeStyle = o.belt; ctx.lineWidth = 2.4 * S;
+    ctx.beginPath(); ctx.moveTo(j2.x, j2.y); ctx.lineTo(i2.x, i2.y); ctx.stroke();
+    ctx.restore();
+    smoothClosed(ctx, outline); ctx.strokeStyle = o.outline; ctx.lineWidth = 2 * S; ctx.stroke();
+  };
+
+  // ---- draw order (back to front) ----
+  const bFront = c.pose.bFront > .5 && c.state !== 'ragdoll';
+  if (!bFront) arm(J.elB, J.haB, J.neck);
+  leg(J.pelvis, J.knB, J.anB, J.toeB, jg.hemB);
+  torso();
+  leg(J.pelvis, J.knF, J.anF, J.toeF, jg.hemF);
+  limb(ctx, J.neck, lp(J.neck, J.head, .8), 4.6 * S, 4.2 * S, mix(o.skin, -.06), { bulge: 1 });  // neck
+  drawHead(c, headAng);
+  arm(J.elF, J.haF, J.neck);
+  if (bFront) arm(J.elB, J.haB, J.neck);
+  ctx.restore();
+}
+
+/* head: face, eyes, mouth, hair cap/bangs. Local space: origin = head centre,
+   +x = facing direction, y down, rotated by the head angle. */
+function drawHead(c, ang) {
+  const J = c.joints, S = c.S, o = c.outfit, f = c.face;
+  ctx.save();
+  ctx.translate(J.head.x, J.head.y); ctx.rotate(ang); ctx.scale(f * S, S);
+  ctx.lineWidth = 2 / S * S; ctx.lineJoin = 'round'; ctx.strokeStyle = o.outline;
+  const sway = c.state === 'ragdoll' ? 0 : Math.sin(T * 2.2 + c.seed) * .6;
+  const lk = lockOffset(c, ang);            // jiggle of hair locks/bangs, in head-local px
+  const gh = (x0, y0, x1, y1, col) => { const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, mix(col, .22)); g.addColorStop(.55, col); g.addColorStop(1, mix(col, -.35)); return g; };
+  const poly = (pts) => { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.closePath(); };
+  const sm = (pts) => smoothClosed(ctx, pts.map(p => ({ x: p[0], y: p[1] })));
+  ctx.lineWidth = 2;
+
+  // back hair (behind the face)
+  if (o.bob) {
+    sm([[-2,-17],[-15,-12],[-20,2],[-18 + lk.x,17 + lk.y],[-9 + lk.x,20 + lk.y],[-2,10]]);
+    ctx.fillStyle = gh(-20,-10,0,18,o.hair); ctx.fill(); ctx.stroke();
+  } else {
+    sm([[-2,-17],[-14,-14],[-18,-2],[-14,7],[-4,3]]);
+    ctx.fillStyle = gh(-18,-10,0,8,o.hair); ctx.fill(); ctx.stroke();
+  }
+  // face
+  sm([[0,-15],[10.5,-12],[14.2,-3],[12.2,7],[6,14.2],[-2,13.6],[-9,7],[-12.5,-2],[-9,-11.5]]);
+  ctx.fillStyle = gh(8,-14,-6,14,o.skin); ctx.fill(); ctx.stroke();
+  // blush
+  ctx.fillStyle = 'rgba(255,110,130,.28)'; ctx.beginPath(); ctx.ellipse(6.4, 6, 3.4, 2, 0, 0, TAU); ctx.fill();
+  // eye
+  const ex = 6.2, ey = -2;
+  const ex_ = c.expr;
+  ctx.lineCap = 'round';
+  if (ex_ === 'ko') {                                   // X eyes
+    ctx.strokeStyle = '#2a1a2a'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(ex - 3, ey - 3.5); ctx.lineTo(ex + 3, ey + 3.5); ctx.moveTo(ex + 3, ey - 3.5); ctx.lineTo(ex - 3, ey + 3.5); ctx.stroke();
+  } else if (ex_ === 'hurt') {                          // squeezed > shape
+    ctx.strokeStyle = '#2a1a2a'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(ex - 3, ey - 3.5); ctx.lineTo(ex + 3, ey); ctx.lineTo(ex - 3, ey + 3.5); ctx.stroke();
+  } else {
+    ctx.beginPath(); ctx.ellipse(ex, ey, 3.7, 5.2, 0, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.lineWidth = 1; ctx.stroke();
+    const ig = ctx.createLinearGradient(ex, ey - 5, ex, ey + 5); ig.addColorStop(0, mix(o.eye, -.5)); ig.addColorStop(.55, o.eye); ig.addColorStop(1, mix(o.eye, .55));
+    ctx.beginPath(); ctx.ellipse(ex + .9, ey + .3, 2.7, 4.3, 0, 0, TAU); ctx.fillStyle = ig; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(ex + 1.1, ey + .4, 1.2, 2.2, 0, 0, TAU); ctx.fillStyle = '#1a1020'; ctx.fill();
+    ctx.beginPath(); ctx.arc(ex + .2, ey - 1.8, 1.1, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill();
+    // upper lid + lash flick
+    ctx.strokeStyle = '#1a1020'; ctx.lineWidth = 1.9;
+    ctx.beginPath(); ctx.moveTo(ex - 4.2, ey - 1.6); ctx.quadraticCurveTo(ex, ey - 7, ex + 4.2, ey - 3); ctx.stroke();
+    ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(ex - 4.2, ey - 1.6); ctx.lineTo(ex - 6, ey - 3.3); ctx.stroke();
+  }
+  // brow
+  ctx.strokeStyle = mix(o.hair, -.35); ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(ex - 3, ey - (ex_ === 'attack' ? 6 : 8)); ctx.lineTo(ex + 4.2, ey - (ex_ === 'attack' ? 9 : 8.6)); ctx.stroke();
+  // nose + mouth
+  ctx.strokeStyle = mix(o.skin, -.45); ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(13.8, 2.2); ctx.lineTo(12.6, 3.4); ctx.stroke();
+  if (ex_ === 'attack' || ex_ === 'hurt' || ex_ === 'ko') {
+    ctx.fillStyle = '#7a1a2a'; ctx.beginPath(); ctx.ellipse(8.6, 9, 2.2, ex_ === 'ko' ? 2 : 2.8, 0, 0, TAU); ctx.fill();
+  } else {
+    ctx.lineWidth = 1.3; ctx.strokeStyle = '#8a3a4a';
+    ctx.beginPath(); ctx.moveTo(6.4, 9.4); ctx.quadraticCurveTo(8.6, 10.6, 10.6, 9); ctx.stroke();
+  }
+  // hair cap + bangs (drawn over the face)
+  ctx.lineWidth = 2; ctx.strokeStyle = o.outline;
+  poly([[-17,8],[-18,-4],[-13,-13],[-4,-18.5],[7,-17.5],[14,-11],[15.5,-5],
+        [11.5,-9.5],[10.5 + lk.x * .4,-3.5 + lk.y * .4],[6.6,-9],[3.5 + lk.x * .4,-3.5 + lk.y * .4],[0,-9.5],[-4,-5],[-8,-8],[-10,3]]);
+  ctx.fillStyle = gh(-12,-18,8,0,o.hair); ctx.fill(); ctx.stroke();
+  // hair shine
+  ctx.strokeStyle = mix(o.hair, .5); ctx.lineWidth = 1.4; ctx.globalAlpha *= .75;
+  ctx.beginPath(); ctx.moveTo(-9, -13); ctx.quadraticCurveTo(-1, -17 + sway * .2, 8, -14); ctx.stroke(); ctx.globalAlpha /= .75;
+  // side lock in front of ear
+  ctx.lineWidth = 1.8; ctx.strokeStyle = o.outline;
+  sm([[-6,-6],[-1,-4],[-1,6],[-4 + sway + lk.x,14 + lk.y],[-8,6]]);
+  ctx.fillStyle = gh(-8,-6,0,14,o.hair); ctx.fill(); ctx.stroke();
+  // accessory: hair tie / headband
+  if (c.hairOn) {
+    ctx.fillStyle = o.accent; ctx.beginPath(); ctx.arc(-11.2, -8.4, 2.6, 0, TAU); ctx.fill(); ctx.lineWidth = 1.2; ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/* ---- verlet ribbon chains: ponytail, scarf, waist sash (world-space, so they
+   naturally trail, swing and whip around with movement, hits and tumbles) ---- */
+const PONY_N = 8, SASH_N = 6;
+function makeChain(n) { const a = []; for (let i = 0; i < n; i++) a.push({ x: 0, y: 0, px: 0, py: 0 }); return { pts: a, init: false }; }
+function resetHair(c) { c.hair.init = false; if (c.sash) c.sash.init = false; }
+function kickChain(ch, vx, vy) {            // vx,vy in px/s; outer points get shoved more
+  const n = ch.pts.length;
+  for (let i = 1; i < n; i++) { const p = ch.pts[i], w = i / n; p.px -= vx / 60 * w * .6; p.py -= vy / 60 * w * .6; }
+}
+/* o: {seg, grav, damp, kRest, rest(i)->{x,y}} */
+function stepChain(ch, root, dt, o) {
+  const h = ch.pts, n = h.length, fr = dt * 60, damp = Math.pow(o.damp, fr);
+  if (!ch.init) { for (let i = 0; i < n; i++) { const t = o.rest(i); h[i].x = h[i].px = t.x; h[i].y = h[i].py = t.y; } ch.init = true; }
+  h[0].x = root.x; h[0].y = root.y; h[0].px = root.x; h[0].py = root.y;
+  for (let i = 1; i < n; i++) {
+    const p = h[i];
+    const vx = clamp((p.x - p.px) * damp, -60, 60), vy = clamp((p.y - p.py) * damp, -60, 60);
+    p.px = p.x; p.py = p.y;
+    p.x += vx; p.y += vy + o.grav * fr * fr;
+    const tg = o.rest(i), k = o.kRest * (1 - i / n) * fr;      // weak pull toward the "styled" shape
+    p.x += (tg.x - p.x) * k; p.y += (tg.y - p.y) * k;
+  }
+  for (let it = 0; it < 4; it++) {
+    for (let i = 1; i < n; i++) {
+      const a = h[i-1], b = h[i]; let dx = b.x - a.x, dy = b.y - a.y; const d = Math.hypot(dx, dy) || .001, k = (d - o.seg) / d;
+      if (i === 1) { b.x -= dx * k; b.y -= dy * k; } else { a.x += dx * k * .5; a.y += dy * k * .5; b.x -= dx * k * .5; b.y -= dy * k * .5; }
+    }
+  }
+}
+function ponyLocalToWorld(c, ang, lx, ly) {
+  const S = c.S, J = c.joints, ca = Math.cos(ang), sa = Math.sin(ang);
+  const x = c.face * lx * S, y = ly * S;
+  return { x: J.head.x + x * ca - y * sa, y: J.head.y + x * sa + y * ca };
+}
+function updateHair(c, dt) {
+  if (!c.hairOn) return;
+  const S = c.S, ang = headAngleOf(c.joints), root = ponyLocalToWorld(c, ang, -10.5, -8);
+  stepChain(c.hair, root, dt, { seg: 7.4 * S, grav: .6 * S, damp: .955, kRest: .06,
+    rest: i => ponyLocalToWorld(c, ang, -10.5 - i * 5, -7 + i * 3.4) });
+}
+function updateSash(c, dt) {
+  const sa = c.outfit.sash; if (!sa) return;
+  const S = c.S, F = torsoFrame(c.joints, c.face, S), root = sa.at === 'neck' ? F.P(1.0, -4) : F.P(.14, -8);
+  stepChain(c.sash, root, dt, { seg: 5.4 * S, grav: .55 * S, damp: .95, kRest: .05,
+    rest: i => ({ x: root.x - F.front.x * i * 5 * S, y: root.y - F.front.y * i * 5 * S + i * 2.6 * S }) });
+}
+function drawRibbon(c, ch, widthAt, col) {
+  const h = ch.pts, n = h.length, o = c.outfit; if (!ch.init) return;
+  const L = [], R = [];
+  for (let i = 0; i < n; i++) {
+    const a = h[Math.max(0, i - 1)], b = h[Math.min(n - 1, i + 1)];
+    let dx = b.x - a.x, dy = b.y - a.y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
+    const w = widthAt(i / (n - 1));
+    L.push({ x: h[i].x - dy * w, y: h[i].y + dx * w }); R.push({ x: h[i].x + dy * w, y: h[i].y - dx * w });
+  }
+  const tip = { x: h[n-1].x + (h[n-1].x - h[n-2].x) * .5, y: h[n-1].y + (h[n-1].y - h[n-2].y) * .5 };
+  ctx.beginPath(); ctx.moveTo(L[0].x, L[0].y);
+  for (let i = 1; i < n; i++) ctx.lineTo(L[i].x, L[i].y);
+  ctx.lineTo(tip.x, tip.y);
+  for (let i = n - 1; i >= 0; i--) ctx.lineTo(R[i].x, R[i].y);
+  ctx.closePath();
+  const g = ctx.createLinearGradient(h[0].x, h[0].y, h[n-1].x, h[n-1].y);
+  g.addColorStop(0, mix(col, .1)); g.addColorStop(1, mix(col, -.3));
+  ctx.fillStyle = g; ctx.fill(); ctx.stroke();
+  ctx.save(); ctx.strokeStyle = mix(col, .45); ctx.lineWidth = 1.3 * c.S; ctx.globalAlpha *= .7;
+  ctx.beginPath(); ctx.moveTo(h[1].x, h[1].y); for (let i = 2; i < n - 1; i++) ctx.lineTo(h[i].x, h[i].y); ctx.stroke(); ctx.restore();
+}
+function drawPony(c, ang) {
+  const S = c.S;
+  drawRibbon(c, c.hair, t => (6.4 * Math.sin(Math.min(1, t * 2.2 + .35) * 1.35) * (1 - t * .75) + .8) * S, c.outfit.hair);
+  ctx.strokeStyle = c.outfit.outline; ctx.lineWidth = 2 * S;
+}
+function drawSash(c) {
+  const S = c.S, sa = c.outfit.sash;
+  drawRibbon(c, c.sash, t => (3 + 3.6 * Math.pow(t, .7)) * S, sa.col);
+  ctx.strokeStyle = c.outfit.outline; ctx.lineWidth = 2 * S;
+}
+
+function drawShadow(c) {
+  const J = c.joints, rag = c.state === 'ragdoll';
+  const px = rag ? J.pelvis.x : c.x;
+  const h = rag ? clamp((GROUND_Y - J.pelvis.y) / 150, 0, 1) : clamp(c.z / 200, 0, 1);
+  ctx.save(); ctx.globalAlpha = .35 * c.alpha * (1 - h * .7); ctx.fillStyle = '#000'; ctx.beginPath();
+  ctx.ellipse(px, GROUND_Y + 2, (rag ? 54 : 34) * (1 - h * .3), 8, 0, 0, TAU); ctx.fill(); ctx.restore();
+}
+
+/* ---- pre-rendered city street: 4 parallax layers, rendered once ---- */
+function mkLayer(w, h, sc) {
+  const c = document.createElement('canvas'); c.width = Math.round(w * sc); c.height = Math.round(h * sc);
+  const g = c.getContext('2d'); g.scale(sc, sc);
+  return { cv: c, g, sc, w, h };
+}
+function buildBackground() {
+  let seed = 7; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const FAR = 1700;                                         // extra width so any window shape is covered
+  // -- L0: sky, sun, stars (barely scrolls)
+  const L0 = mkLayer(WORLD_W * .12 + FAR, 540, 1), g0 = L0.g, w0 = L0.w;
+  const sk = g0.createLinearGradient(0, 0, 0, 340);
+  sk.addColorStop(0, '#1e1448'); sk.addColorStop(.45, '#6b2f7a'); sk.addColorStop(.8, '#f0707a'); sk.addColorStop(1, '#ffc08a');
+  g0.fillStyle = sk; g0.fillRect(0, 0, w0, 372);
+  const sx = 760, sy = 285;
+  const sg = g0.createRadialGradient(sx, sy, 10, sx, sy, 200); sg.addColorStop(0, 'rgba(255,240,200,.95)'); sg.addColorStop(.25, 'rgba(255,190,140,.55)'); sg.addColorStop(1, 'rgba(255,150,120,0)');
+  g0.fillStyle = sg; g0.fillRect(sx - 220, 60, 440, 320);
+  g0.fillStyle = '#fff2cf'; g0.beginPath(); g0.arc(sx, sy, 46, 0, TAU); g0.fill();
+  g0.fillStyle = 'rgba(255,255,255,.7)'; for (let i = 0; i < 90; i++) g0.fillRect(r() * w0, r() * 150, 1.4, 1.4);
+  // -- L1/L2: skylines
+  const skyline = (L, base, minH, maxH, col, win, wc) => {
+    const g = L.g; let x = -20;
+    while (x < L.w + 20) {
+      const w = 40 + r() * 70, h = minH + r() * (maxH - minH);
+      g.fillStyle = col; g.fillRect(x, base - h, w, h + 40);
+      if (win) for (let yy = base - h + 10; yy < base - 10; yy += 14) for (let xx = x + 6; xx < x + w - 8; xx += 11) {
+        if (r() < win) { g.fillStyle = wc[Math.floor(r() * wc.length)]; g.fillRect(xx, yy, 5, 7); }
+      }
+      x += w + r() * 6;
+    }
+  };
+  const L1 = mkLayer(WORLD_W * .35 + FAR, 372, 1.5); skyline(L1, 320, 70, 190, '#5a2c6e', .12, ['#ffd98a', '#ffb0b0']);
+  const L2 = mkLayer(WORLD_W * .6 + FAR, 372, 1.5);  skyline(L2, 345, 60, 160, '#3a1d57', .2, ['#ffd98a', '#ffe9b0', '#9be7ff']);
+  // -- L3: shop fronts, sidewalk, road, lamps (scrolls 1:1 with the world)
+  const L3 = mkLayer(WORLD_W, 540, 1.5), g = L3.g;
+  const shopY = 288, shopB = 372;
+  const shops = [['#2b2347','RAMEN','#ff4f7a'],['#2d3a52','24H','#6ae6ff'],['#43264a','BAR','#ffd04f'],['#25364a','ARCADE','#8dff7a'],['#3a2750','PIZZA','#ff8a3d'],['#2b2d55','KARAOKE','#d27bff'],['#352445','TEA','#7affd0'],['#40283a','NOODLES','#ff6aa8'],['#2a3550','BOOKS','#7ab8ff']];
+  const sw = 150, nShops = Math.ceil(WORLD_W / sw);
+  for (let i = 0; i < nShops; i++) {
+    const [col, name, neon] = shops[(i * 4 + (i >> 2)) % shops.length], x = i * sw, tall = (i % 3) * 14;
+    g.fillStyle = col; g.fillRect(x, shopY - 30 - tall, sw, shopB - shopY + 30 + tall);
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x, shopY - 30 - tall, 3, shopB - shopY + 30 + tall);
+    for (let k = 0; k < 3; k++) { g.fillStyle = r() < .6 ? '#ffd98a' : '#2a2140'; g.fillRect(x + 14 + k * 38, shopY - 20 - tall, 24, 22); }
+    for (let k = 0; k < 8; k++) { g.fillStyle = k % 2 ? '#f4f0f4' : neon; g.beginPath(); g.moveTo(x + 6 + k * (sw - 12) / 8, shopY + 18); g.lineTo(x + 6 + (k + 1) * (sw - 12) / 8, shopY + 18); g.lineTo(x + 6 + (k + 1) * (sw - 12) / 8 + 1, shopY + 38); g.lineTo(x + 6 + k * (sw - 12) / 8 - 1, shopY + 38); g.fill(); }
+    g.fillStyle = '#ffe8b8'; g.globalAlpha = .85; g.fillRect(x + 10, shopY + 42, sw * .5, shopB - shopY - 44); g.globalAlpha = 1;
+    g.fillStyle = '#1a1226'; g.fillRect(x + sw * .62, shopY + 44, sw * .26, shopB - shopY - 44);
+    g.save(); g.shadowColor = neon; g.shadowBlur = 14; g.fillStyle = neon; g.font = '800 17px system-ui,sans-serif'; g.textAlign = 'center';
+    g.fillText(name, x + sw / 2, shopY + 8); g.restore();
+  }
+  const sw2 = g.createLinearGradient(0, 372, 0, 408); sw2.addColorStop(0, '#8d7a98'); sw2.addColorStop(1, '#6e5f80');
+  g.fillStyle = sw2; g.fillRect(0, 372, WORLD_W, 36);
+  g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 1;
+  for (let x = -10; x < WORLD_W; x += 56) { g.beginPath(); g.moveTo(x, 372); g.lineTo(x - 18, 408); g.stroke(); }
+  g.fillStyle = '#b9a9c4'; g.fillRect(0, 406, WORLD_W, 4); g.fillStyle = '#3a3048'; g.fillRect(0, 410, WORLD_W, 3);
+  const rd = g.createLinearGradient(0, 413, 0, 540); rd.addColorStop(0, '#3a3548'); rd.addColorStop(1, '#201c2c');
+  g.fillStyle = rd; g.fillRect(0, 413, WORLD_W, 127);
+  for (let i = 0; i < 1100; i++) { g.fillStyle = r() < .5 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.08)'; g.fillRect(r() * WORLD_W, 413 + r() * 127, 2 + r() * 6, 1.5); }
+  g.fillStyle = 'rgba(255,230,160,.55)';
+  for (let x = 20; x < WORLD_W; x += 120) { g.beginPath(); g.moveTo(x, 508); g.lineTo(x + 70, 508); g.lineTo(x + 66, 514); g.lineTo(x - 4, 514); g.fill(); }
+  g.fillStyle = 'rgba(255,255,255,.3)';
+  [700, 1650].forEach(cx => { for (let i = 0; i < 9; i++) { const x = cx + i * 22; g.beginPath(); g.moveTo(x, 418); g.lineTo(x + 12, 418); g.lineTo(x + 18, 500); g.lineTo(x + 4, 500); g.fill(); } });
+  for (let lx = 230; lx < WORLD_W; lx += 520) {                 // street lamps
+    g.fillStyle = '#2a2236'; g.fillRect(lx - 3, 220, 6, 170); g.fillRect(lx - 3, 220, 26, 5);
+    const lg = g.createRadialGradient(lx + 22, 232, 2, lx + 22, 232, 90); lg.addColorStop(0, 'rgba(255,230,160,.8)'); lg.addColorStop(1, 'rgba(255,200,120,0)');
+    g.fillStyle = lg; g.fillRect(lx - 70, 150, 180, 170);
+    g.fillStyle = '#fff4d0'; g.beginPath(); g.ellipse(lx + 22, 228, 9, 4, 0, 0, TAU); g.fill();
+  }
+  return [{ ...L0, par: .12 }, { ...L1, par: .35 }, { ...L2, par: .6 }, { ...L3, par: 1 }];
+}
+const BG = buildBackground();
+function drawBackground() {
+  const Zc = VIEW.k * VIEW.dpr, cw = cv.width, ch = cv.height;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#1e1448'; ctx.fillRect(0, 0, cw, ch);
+  for (const L of BG) {
+    const sy0 = G.camY, sy1 = Math.min(G.camY + VIEW.vh, L.h); if (sy1 <= sy0) continue;
+    const sxw = Math.min(VIEW.vw, L.w - 1), sx = clamp(G.camX * L.par, 0, L.w - sxw);
+    ctx.drawImage(L.cv, sx * L.sc, sy0 * L.sc, sxw * L.sc, (sy1 - sy0) * L.sc, 0, 0, sxw * Zc, (sy1 - sy0) * Zc);
+  }
+  const below = (540 - G.camY) * Zc;                         // extend the road downward on tall (portrait) views
+  if (below < ch) { ctx.fillStyle = '#201c2c'; ctx.fillRect(0, below - 1, cw, ch - below + 1); }
+}
+
+/* ---------------------------------------------------------- 6. fighters */
+const OUTFITS = {
+  player: { skin:'#f7cdb0', hair:'#5b3324', top:'#f3f3fa', topTrim:'#25b5c8', bottom:'#3a63a8', belt:'#d63a4a', boots:'#d63a4a', bootTrim:'#f3f3fa',
+            sole:'#2a1a2a', glove:'#d63a4a', eye:'#2b8fd0', accent:'#25b5c8', outline:'#2a1624', bootH:.42, longPants:false, bob:false, pony:true, sash:{ at:'neck', col:'#25b5c8' } },
+  e1: { skin:'#ebbb9a', hair:'#22203a', top:'#c02a42', topTrim:'#1a1822', bottom:'#2a2834', belt:'#c02a42', boots:'#22202a', bootTrim:'#c02a42',
+        sole:'#0e0c12', glove:'#1d1b24', eye:'#a83a5a', accent:'#c02a42', outline:'#241420', bootH:.46, longPants:true, bob:false, pony:true, sash:{ at:'waist', col:'#c02a42' } },
+  e2: { skin:'#f3c8aa', hair:'#e3bf5c', top:'#38b05e', topTrim:'#f3f3fa', bottom:'#4d74b0', belt:'#2a3a5a', boots:'#f2f2f6', bootTrim:'#38b05e',
+        sole:'#8a8a98', glove:'#f2f2f6', eye:'#3a9a60', accent:'#38b05e', outline:'#2a1a24', bootH:.18, longPants:true, bob:true, pony:false, sash:{ at:'waist', col:'#f3f3fa' } },
+  e3: { skin:'#a46a46', hair:'#6d3fb4', top:'#f08a24', topTrim:'#2a2430', bottom:'#2c2632', belt:'#f08a24', boots:'#f2c230', bootTrim:'#2a2430',
+        sole:'#3a2a1a', glove:'#2a2430', eye:'#6a3a1a', accent:'#f2c230', outline:'#241420', bootH:.44, longPants:false, bob:false, pony:true, sash:{ at:'waist', col:'#f2c230' } },
+};
+
+let T = 0;                               // game clock (seconds)
+const G = { camX: 0, camY: 0, hitstop: 0, shake: 0, hits: 0, kos: 0, combo: 0, comboT: 0, comboMax: 0, paused: false };
+const fighters = [];
+const particles = [], popups = [];
+
+function makeFighter(name, outfit, x, isPlayer, hp) {
+  const c = {
+    name, outfit, isPlayer, x, y: GROUND_Y, z: 0, vx: 0, vz: 0, face: 1, S: 1,
+    hp, maxHp: hp, shownHp: hp, state: 'idle', stateT: 0, atk: null, hit: null, combo: 0, comboWin: 0,
+    pose: Object.assign({}, IDLE), walkPh: 0, alpha: 1, invuln: 0, expr: 'normal', airKick: false,
+    seed: Math.random() * 10, hairOn: outfit.pony, rag: null, testRag: false, joints: null,
+    cool: rnd(.8, 1.8), standoff: rnd(60, 74), side: 1, spd: rnd(90, 110), kicker: false, dead: false, hurtFx: 0,
+    hair: makeChain(PONY_N), sash: outfit.sash ? makeChain(SASH_N) : null, jig: makeJig(),
+  };
+  c.joints = solveFK(c); updateJig(c, 1 / 60); resetJig(c); updateJig(c, 1 / 60);
+  return c;
+}
+
+const P = makeFighter('YOU', OUTFITS.player, 760, true, 100);
+const E = [
+  makeFighter('RIN',  OUTFITS.e1, 1080, false, 60),
+  makeFighter('MEI',  OUTFITS.e2, 420,  false, 60),
+  makeFighter('NOVA', OUTFITS.e3, 1330, false, 60),
+];
+E.forEach((e, i) => { e.face = i === 1 ? 1 : -1; e.standoff = [66, 70, 92][i]; e.kicker = i === 2; });
+fighters.push(P, ...E);
+
+/* ---- effects ---- */
+function spark(x, y, dir, n, power, col) {
+  for (let i = 0; i < n; i++) {
+    const a = rnd(-1.3, 1.3), sp = rnd(.4, 1) * power;
+    particles.push({ t: 'line', x, y, vx: Math.cos(a) * dir * sp + dir * power * .3, vy: Math.sin(a) * sp - 40, life: rnd(.18, .38), max: .38,
+      col: col || (Math.random() < .5 ? '#fff6b0' : '#ffb24a'), w: rnd(1.6, 3.2) });
+  }
+  particles.push({ t: 'star', x, y, life: .14, max: .14, r: power * .09 + 14, col: '#fff' });
+  particles.push({ t: 'ring', x, y, life: .2, max: .2, r: power * .03 + 8, col: '#ffe9a0' });
+}
+function dust(x, y, k) {
+  for (let i = 0; i < 5; i++) particles.push({ t: 'puff', x: x + rnd(-10, 10), y: y - 2, vx: rnd(-50, 50) * (1 + k), vy: rnd(-30, -8), life: rnd(.3, .55), max: .55, r: rnd(5, 9) * (.6 + k) });
+}
+function popup(text, x, y, col, size) { popups.push({ text, x, y, t: 0, col, size: size || 22 }); }
+
+/* ---- combat ---- */
+function startAttack(c, key) {
+  c.atk = ATK[key]; c.atkKey = key; c.state = 'attack'; c.stateT = 0; c.hit = new Set(); c.lunged = false;
+}
+function canBeHit(t) { return t.state !== 'ragdoll' && t.state !== 'getup' && t.invuln <= 0 && t.alpha > .9; }
+
+function checkHits(c, force) {
+  const a = c.atk, tm = c.stateT;
+  if (!force && (tm < a.hit[0] || tm > a.hit[1])) return;
+  for (const t of fighters) {
+    if (t === c || t.isPlayer === c.isPlayer || c.hit.has(t) || !canBeHit(t)) continue;
+    const dx = (t.x - c.x) * c.face;
+    if (dx > -14 && dx < a.reach * c.S && Math.abs(t.z - c.z) < 70) { c.hit.add(t); applyHit(c, t, a); }
+  }
+}
+function applyHit(src, t, a) {
+  const dir = src.face;
+  t.hp = Math.max(0, t.hp - a.dmg);
+  t.hurtFx = .2;
+  const J = t.joints, hp = lp(J.neck, J.pelvis, a.finisher ? .45 : .25);
+  spark(hp.x + dir * 6, hp.y, dir, a.strong || a.finisher ? 16 : 9, a.strong || a.finisher ? 520 : 340);
+  G.hitstop = Math.max(G.hitstop, a.hs); G.shake = Math.max(G.shake, a.shake);
+  if (src.isPlayer) {
+    G.hits++; G.combo = G.comboT > 0 ? G.combo + 1 : 1; G.comboT = 1.6; G.comboMax = Math.max(G.comboMax, G.combo);
+  }
+  jigKick(t, dir * (a.strong || a.finisher ? 420 : 240), -140, 1);   // soft parts jolt
+  const lowHp = t.hp <= t.maxHp * .5;
+  const launch = t.hp <= 0 || a.finisher && lowHp || src.airKick;
+  if (launch) {
+    t.dead = t.hp <= 0;
+    const pow = a.kb * (t.dead ? .85 : .7) + (src.airKick ? 90 : 0);
+    startRagdoll(t, dir, pow, 330 + a.kb * .45);
+    if (t.dead) { popup(src.airKick ? 'FLYING KICK!' : 'RAGDOLL KO!', t.x, t.y - 170, '#ffd23a', 26); if (src.isPlayer) G.kos++; }
+    G.shake = Math.max(G.shake, 11); G.hitstop = Math.max(G.hitstop, .13);
+  } else {
+    t.state = 'hurt'; t.stateT = 0; t.stun = a.stun; t.vx = dir * a.kb; t.atk = null; t.vz = a.strong ? 160 : t.vz;
+    t.face = -dir;
+    if (!t.isPlayer) t.cool = Math.max(t.cool, rnd(.6, 1.2));
+  }
+  if (t.isPlayer && !launch) t.invuln = .55;
+}
+function startRagdoll(c, dir, power, up) {
+  c.joints = solveFK0(c);
+  c.rag = makeRagdoll(c, dir, power, up); c.rag.dustCd = 0;
+  c.state = 'ragdoll'; c.stateT = 0; c.atk = null; c.vx = 0; c.vz = 0; c.z = 0; c.airKick = false;
+  jigKick(c, dir * power * .7, -power * .5, 1.2);
+}
+function solveFK0(c) { return c.state === 'ragdoll' && c.rag ? ragJoints(c.rag) : solveFK(c); }
+
+/* ---- player control ---- */
+const input = { left: 0, right: 0, up: 0, down: 0 };
+const buf = { punch: -9, kick: -9, jump: -9 };
+const want = n => (T - buf[n]) < .2;
+const eat  = n => { buf[n] = -9; };
+
+function updatePlayer(c, dt) {
+  const ix = input.right - input.left;
+  const canAct = c.state === 'idle' || c.state === 'walk';
+  if (canAct || c.state === 'air') {
+    const sp = c.state === 'air' ? 190 : 215;
+    c.vx = lerp(c.vx, ix * sp, 1 - Math.exp(-dt * 18));
+    if (ix) c.face = ix > 0 ? 1 : -1;
+  }
+  if (canAct) {
+    if (want('jump')) { eat('jump'); c.vz = 560; c.state = 'air'; c.stateT = 0; c.airKick = false; }
+    else if (want('kick')) { eat('kick'); startAttack(c, 'kick'); c.combo = 0; }
+    else if (want('punch')) {
+      eat('punch');
+      const seq = ['jab', 'cross', 'hook']; if (c.comboWin <= 0) c.combo = 0;
+      startAttack(c, seq[c.combo % 3]); c.combo = (c.combo + 1) % 3;
+    }
+    else { const mv = Math.abs(ix) > 0; if (mv && c.state === 'idle') { c.state = 'walk'; } else if (!mv && c.state === 'walk') c.state = 'idle'; }
+  }
+  if (c.state === 'air' && want('kick') && !c.airKick) { eat('kick'); c.airKick = true; c.atk = ATK.kick; c.hit = new Set(); c.stateT = 0; }
+  if (c.state === 'attack') {
+    // chain combo: cancel recovery once the hit window has passed
+    if (c.stateT > c.atk.hit[1] && c.atkKey !== 'kick' && c.atkKey !== 'hook') {
+      if (want('punch')) { eat('punch'); const seq = ['jab', 'cross', 'hook']; startAttack(c, seq[c.combo % 3]); c.combo = (c.combo + 1) % 3; }
+      else if (want('kick')) { eat('kick'); startAttack(c, 'kick'); c.combo = 0; }
+    }
+  }
+}
+
+/* ---- enemy AI (X axis only) ---- */
+function updateEnemyAI(c, dt) {
+  c.cool -= dt;
+  if (c.state !== 'idle' && c.state !== 'walk') return;
+  const p = P;
+  const face = p.x > c.x ? 1 : -1;
+  c.face = face;
+  if (p.state === 'ragdoll') { c.vx = 0; c.state = 'idle'; return; }
+  c.side = -face;                                   // stay on whichever side we are already on
+  const tx = p.x + c.side * c.standoff;
+  const dx = tx - c.x;
+  c.vx = Math.abs(dx) < 10 ? 0 : sgn(dx) * c.spd;
+  c.state = c.vx ? 'walk' : 'idle';
+  const attacking = fighters.some(o => !o.isPlayer && o !== c && o.state === 'attack');
+  const inRange = Math.abs(p.x - c.x) < (c.kicker ? 98 : 78);
+  if (inRange && c.cool <= 0 && !attacking) {
+    c.vx = 0; startAttack(c, c.kicker ? 'eKick' : 'eJab'); c.cool = rnd(1.4, 2.6);
+  }
+}
+
+/* ---- per-fighter update ---- */
+function updateFighter(c, dt) {
+  c.stateT += dt; c.invuln = Math.max(0, c.invuln - dt); c.hurtFx = Math.max(0, c.hurtFx - dt);
+  if (c.comboWin > 0) c.comboWin -= dt;
+  c.shownHp += (c.hp - c.shownHp) * (1 - Math.exp(-dt * 6));
+  c.S = 1; c.y = GROUND_Y;
+
+  if (c.state !== 'ragdoll') {
+    if (c.isPlayer) updatePlayer(c, dt); else updateEnemyAI(c, dt);
+  }
+
+  switch (c.state) {
+    case 'idle': case 'walk': {
+      c.vx = (c.isPlayer ? c.vx : c.vx);
+      if (c.state === 'walk') c.walkPh += dt * (Math.abs(c.vx) / 215) * 10.5;
+      break;
+    }
+    case 'attack': {
+      const a = c.atk;
+      if (!c.lunged && c.stateT >= a.hit[0] - .02) { c.lunged = true; c.vx = c.face * a.lunge; }
+      c.vx *= Math.exp(-dt * 9);
+      checkHits(c);
+      if (c.stateT >= a.dur) { c.state = 'idle'; c.stateT = 0; c.atk = null; c.comboWin = c.isPlayer ? .35 : 0; }
+      break;
+    }
+    case 'air': {
+      c.vz -= 1600 * dt; c.z += c.vz * dt;
+      if (c.airKick && c.stateT > .04) checkHits(c, true);   // flying kick: active until landing
+      if (c.z <= 0) { c.z = 0; c.vz = 0; c.state = 'idle'; c.stateT = 0; c.airKick = false; c.atk = null; c.vx *= .3; dust(c.x, c.y, .3); jigKick(c, 0, 760, 1); }
+      break;
+    }
+    case 'hurt': {
+      c.vx *= Math.exp(-dt * 6);
+      if (c.z > 0 || c.vz > 0) { c.vz -= 1600 * dt; c.z = Math.max(0, c.z + c.vz * dt); }
+      if (c.stateT >= c.stun) { c.state = 'idle'; c.stateT = 0; c.z = 0; c.vz = 0; }
+      break;
+    }
+    case 'getup': {
+      c.vx = 0;
+      if (c.stateT >= .55) { c.state = 'idle'; c.stateT = 0; }
+      break;
+    }
+    case 'ragdoll': {
+      const r = c.rag; r.t += dt; r.dustCd = Math.max(0, (r.dustCd || 0) - dt);
+      r.acc += Math.min(dt, 1 / 30);
+      while (r.acc >= RH) { stepRagdoll(r, RH); r.acc -= RH; }
+      c.x = clamp(r.pts[0].x, 20, WORLD_W - 20);
+      if (c.isPlayer) {
+        const limit = c.testRag ? 2.2 : 2.8;
+        if (r.t > limit) recoverPlayer(c);
+      } else {
+        if (r.t > 2.0) c.alpha = Math.max(0, 1 - (r.t - 2.0) / .6);
+        if (r.t > 2.7) respawnEnemy(c);
+      }
+      break;
+    }
+  }
+
+  // integrate position (not while ragdolled: ragdoll owns position)
+  if (c.state !== 'ragdoll') {
+    c.x = clamp(c.x + c.vx * dt, X_MIN, X_MAX);
+    // target pose
+    let tgt, rate = 16;
+    switch (c.state) {
+      case 'walk': tgt = walkPose(c.walkPh); rate = 18; break;
+      case 'attack': tgt = sampleKeys(c.atk.keys, c.stateT); rate = 45; break;
+      case 'air': tgt = c.airKick ? POSE_AIRKICK : POSE_JUMP; rate = 22; break;
+      case 'hurt': {
+        tgt = lerpPose(POSE_HURT, IDLE, 0);
+        const w = Math.exp(-c.stateT * 6) * .08 * Math.sin(c.stateT * 38); tgt = Object.assign({}, tgt, { lean: tgt.lean + w });
+        rate = 40; break;
+      }
+      case 'getup': tgt = lerpPose(POSE_CROUCH, IDLE, ease(clamp(c.stateT / .55, 0, 1))); rate = 30; break;
+      default: {                               // idle: breathing + guard bounce
+        const b = Math.sin(T * 4 + c.seed);
+        tgt = mk({ lean: IDLE.lean + b * .015, aF1: IDLE.aF1 + b * .04, aB1: IDLE.aB1 + b * .04, lF2: IDLE.lF2 + (b * .5 + .5) * .06, lB2: IDLE.lB2 + (b * .5 + .5) * .06, head: -.05 + b * .015 });
+      }
+    }
+    const k = 1 - Math.exp(-dt * rate);
+    c.pose = lerpPose(c.pose, tgt, k); c.pose.bFront = tgt.bFront;
+    c.joints = solveFK(c);
+  } else {
+    c.joints = ragJoints(c.rag);
+    // keep c.y's scale consistent for ragdolls; floor already set at creation
+  }
+
+  // facial expression
+  c.expr = c.state === 'ragdoll' ? (c.rag.t < .45 ? 'hurt' : 'ko')
+         : c.state === 'hurt' ? 'hurt' : c.state === 'attack' ? 'attack' : 'normal';
+  updateJig(c, dt);
+}
+function recoverPlayer(c) {
+  const r = c.rag; c.x = clamp(r.pts[0].x, X_MIN, X_MAX); c.z = 0; c.rag = null;
+  c.state = 'getup'; c.stateT = 0; c.pose = Object.assign({}, POSE_CROUCH); c.invuln = 1.2;
+  if (c.dead || c.hp <= 0) { c.hp = c.maxHp; c.dead = false; popup('RESPAWN', c.x, c.y - 170, '#7affd0'); }
+  c.testRag = false; c.joints = solveFK(c); resetJig(c);
+}
+function respawnEnemy(c) {
+  // re-enter just off-screen, from whichever side has room
+  const room = (x) => x >= X_MIN && x <= X_MAX;
+  let l = G.camX - 90, r = G.camX + VIEW.vw + 90;
+  const left = room(l) && (!room(r) || Math.random() < .5);
+  c.x = clamp(left ? l : r, X_MIN, X_MAX);
+  c.hp = c.maxHp; c.shownHp = c.maxHp; c.rag = null; c.dead = false; c.alpha = 0; c.state = 'idle'; c.stateT = 0; c.z = 0;
+  c.pose = Object.assign({}, IDLE); c.cool = rnd(1.2, 2.4); c.joints = solveFK(c); resetJig(c); c.fadeIn = true;
+}
+
+function separate() {
+  // soft push (X only) so fighters do not stand inside each other; jumping goes over
+  for (let i = 0; i < fighters.length; i++) for (let j = i + 1; j < fighters.length; j++) {
+    const a = fighters[i], b = fighters[j];
+    if (a.state === 'ragdoll' || b.state === 'ragdoll' || a.z > 10 || b.z > 10 || a.alpha < .9 || b.alpha < .9) continue;
+    let dx = b.x - a.x; const ad = Math.abs(dx);
+    if (ad < 44) { const push = (44 - ad) * .5 * Math.min(1, dtLast * 14), s = dx === 0 ? (i < j ? 1 : -1) : sgn(dx); a.x -= s * push; b.x += s * push; }
+  }
+  for (const c of fighters) c.x = clamp(c.x, X_MIN, X_MAX);
+}
+
+/* ---- ragdoll demo / controls ---- */
+function ragdollPlayer() {
+  if (P.state === 'ragdoll') return;
+  P.testRag = true; startRagdoll(P, -P.face, 330, 520);
+}
+
+/* --------------------------------------------------------------- 7. loop */
+let dtLast = 1 / 60;
+function update(dt) {
+  dtLast = dt;
+  updateCamera(dt, false);
+  // effects always advance (so hit sparks do not freeze solid during hitstop)
+  G.shake *= Math.exp(-dt * 14); if (G.shake < .1) G.shake = 0;
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i]; p.life -= dt; if (p.life <= 0) { particles.splice(i, 1); continue; }
+    if (p.vx !== undefined) { p.x += p.vx * dt; p.y += p.vy * dt; if (p.t === 'line') p.vy += 500 * dt; p.vx *= Math.exp(-dt * (p.t === 'puff' ? 4 : 2)); }
+  }
+  for (let i = popups.length - 1; i >= 0; i--) { const p = popups[i]; p.t += dt; if (p.t > 1.3) popups.splice(i, 1); }
+  if (G.hitstop > 0) { G.hitstop -= dt; return; }
+  T += dt;
+  if (G.comboT > 0) { G.comboT -= dt; if (G.comboT <= 0) G.combo = 0; }
+  for (const c of fighters) {
+    if (c.fadeIn) { c.alpha = Math.min(1, c.alpha + dt * 2.5); if (c.alpha >= 1) c.fadeIn = false; }
+    updateFighter(c, dt);
+  }
+  separate();
+}
+
+function render() {
+  const Z = VIEW.k * VIEW.dpr;
+  drawBackground();
+  const sx = G.shake > 0 ? rnd(-1, 1) * G.shake * Z : 0, sy = G.shake > 0 ? rnd(-1, 1) * G.shake * Z : 0;
+  ctx.setTransform(Z, 0, 0, Z, -G.camX * Z + sx, -G.camY * Z + sy);
+  const key = c => c.isPlayer ? 2 : c.state === 'ragdoll' ? 0 : 1;
+  const order = fighters.filter(c => c.x > G.camX - 260 && c.x < G.camX + VIEW.vw + 260).sort((a, b) => key(a) - key(b));
+  for (const c of order) drawShadow(c);
+  for (const c of order) if (c.alpha > 0) {
+    drawFighter(c);
+    if (!c.isPlayer && c.state !== 'ragdoll') drawEnemyBar(c);
+  }
+  for (const p of particles) {
+    const a = clamp(p.life / p.max, 0, 1);
+    if (p.t === 'line') {
+      ctx.strokeStyle = p.col; ctx.globalAlpha = a; ctx.lineWidth = p.w; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * .04, p.y - p.vy * .04); ctx.stroke();
+    } else if (p.t === 'star') {
+      ctx.globalAlpha = a; ctx.fillStyle = p.col; ctx.beginPath();
+      const R = p.r * (1.4 - a * .4);
+      for (let i = 0; i < 16; i++) { const r = i % 2 ? R * .45 : R, an = i / 16 * TAU; ctx.lineTo(p.x + Math.cos(an) * r, p.y + Math.sin(an) * r); }
+      ctx.closePath(); ctx.fill();
+    } else if (p.t === 'ring') {
+      ctx.globalAlpha = a; ctx.strokeStyle = p.col; ctx.lineWidth = 3 * a + 1;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (2 - a), 0, TAU); ctx.stroke();
+    } else if (p.t === 'puff') {
+      ctx.globalAlpha = a * .4; ctx.fillStyle = '#d8cde0'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (1.8 - a * .6), 0, TAU); ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+  for (const p of popups) {
+    const a = clamp(1.3 - p.t, 0, 1), s = 1 + Math.max(0, .35 - p.t) * 2;
+    ctx.save(); ctx.translate(p.x, p.y - p.t * 30); ctx.scale(s, s); ctx.globalAlpha = Math.min(1, a * 2);
+    ctx.font = `900 ${p.size}px system-ui,-apple-system,sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#2a0a30'; ctx.lineJoin = 'round';
+    ctx.strokeText(p.text, 0, 0); ctx.fillStyle = p.col; ctx.fillText(p.text, 0, 0); ctx.restore();
+  }
+  // screen-space vignette, then HUD
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const cw = cv.width, ch = cv.height;
+  const vg = ctx.createRadialGradient(cw / 2, ch * .55, Math.min(cw, ch) * .4, cw / 2, ch * .55, Math.max(cw, ch) * .75);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(10,0,20,.5)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, cw, ch);
+  ctx.setTransform(Z, 0, 0, Z, 0, 0);
+  drawHUD();
+}
+function drawEnemyBar(c) {
+  const J = c.joints, w = 46, x = J.head.x - w / 2, y = J.head.y - 34 * c.S;
+  ctx.save(); ctx.globalAlpha = c.alpha;
+  ctx.fillStyle = 'rgba(10,0,20,.7)'; rr(x - 2, y - 2, w + 4, 8, 4); ctx.fill();
+  ctx.fillStyle = '#ffffff'; rr(x, y, w * clamp(c.shownHp / c.maxHp, 0, 1), 4, 2); ctx.fill();
+  const g = ctx.createLinearGradient(0, y, 0, y + 4); g.addColorStop(0, '#ff6b8a'); g.addColorStop(1, '#c01e4a');
+  ctx.fillStyle = g; rr(x, y, w * clamp(c.hp / c.maxHp, 0, 1), 4, 2); ctx.fill();
+  ctx.restore();
+}
+function rr(x, y, w, h, r) { w = Math.max(w, 0); r = Math.min(r, w / 2, h / 2); ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+
+const IS_TOUCH = ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || /[?&]touch=1/.test(location.search);
+/* HUD is drawn in "world units at screen scale" so it is the same size as the game view */
+function drawHUD() {
+  const HW = VIEW.vw, HH = VIEW.vh, por = VIEW.portrait, k = VIEW.k;
+  const sat = VIEW.sat / k, sal = VIEW.sal / k, sar = VIEW.sar / k;
+  ctx.save(); ctx.textBaseline = 'alphabetic';
+  const x = 14 + sal, y = 10 + sat, w = por ? HW - 28 - sal - sar : 300, h = por ? 16 : 20;
+  ctx.fillStyle = 'rgba(15,5,25,.75)'; rr(x - 4, y - 4, w + 8, h + 8, 12); ctx.fill();
+  ctx.fillStyle = '#fff'; rr(x, y, w * clamp(P.shownHp / P.maxHp, 0, 1), h, 8); ctx.fill();
+  const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, '#7affb0'); g.addColorStop(1, '#1fae6a');
+  if (P.hp / P.maxHp < .3) { g.addColorStop(0, '#ff7a8a'); g.addColorStop(1, '#c01e3a'); }
+  ctx.fillStyle = g; rr(x, y, w * clamp(P.hp / P.maxHp, 0, 1), h, 8); ctx.fill();
+  ctx.font = '800 12px system-ui,sans-serif'; ctx.fillStyle = '#fff'; ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
+  ctx.textAlign = 'left'; ctx.fillText(`YOU   ${Math.ceil(P.hp)} / ${P.maxHp}`, x + 8, y + h - 4); ctx.shadowBlur = 0;
+  // counters
+  let cy;
+  if (por) {
+    cy = y + h + 14;
+    ctx.fillStyle = 'rgba(15,5,25,.75)'; rr(x - 4, cy, 232, 30, 10); ctx.fill();
+    ctx.textAlign = 'left'; ctx.font = '800 11px system-ui,sans-serif'; ctx.fillStyle = '#ffb3d0'; ctx.fillText('HITS', x + 6, cy + 19); ctx.fillText('RAGDOLL KOs', x + 82, cy + 19);
+    ctx.font = '900 20px system-ui,sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText(String(G.hits), x + 42, cy + 23); ctx.fillStyle = '#ffd23a'; ctx.fillText(String(G.kos), x + 168, cy + 23);
+    cy += 70;
+  } else {
+    const rx = HW - 14 - sar;
+    ctx.fillStyle = 'rgba(15,5,25,.75)'; rr(rx - 216, 14 + sat, 216, 44, 12); ctx.fill();
+    ctx.textAlign = 'right';
+    ctx.font = '800 12px system-ui,sans-serif'; ctx.fillStyle = '#ffb3d0'; ctx.fillText('HITS', rx - 116, 30 + sat); ctx.fillText('RAGDOLL KOs', rx - 10, 30 + sat);
+    ctx.font = '900 24px system-ui,sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText(String(G.hits), rx - 116, 52 + sat); ctx.fillStyle = '#ffd23a'; ctx.fillText(String(G.kos), rx - 10, 52 + sat);
+    cy = 90 + sat;
+  }
+  if (G.combo >= 2) {
+    const a = clamp(G.comboT / .5, 0, 1); ctx.globalAlpha = a; ctx.textAlign = 'left';
+    ctx.font = `900 ${por ? 28 : 34}px system-ui,sans-serif`; ctx.lineWidth = 6; ctx.strokeStyle = '#2a0a30'; ctx.lineJoin = 'round';
+    ctx.strokeText(`${G.combo} HIT COMBO`, x, cy); ctx.fillStyle = '#ffd23a'; ctx.fillText(`${G.combo} HIT COMBO`, x, cy); ctx.globalAlpha = 1;
+  }
+  if (!IS_TOUCH) {
+    ctx.textAlign = 'center'; ctx.font = '600 12px system-ui,sans-serif'; ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.shadowColor = '#000'; ctx.shadowBlur = 3;
+    if (por) { ctx.fillText('Move: A/D or arrows   Jump: W / Up / Space', HW / 2, HH - 28); ctx.fillText('Punch: J (x3)   Kick: K   R: ragdoll', HW / 2, HH - 12); }
+    else ctx.fillText('Move: A/D or Arrows   Jump: W / Up / Space (+K = flying kick)   Punch: J (x3 combo)   Kick: K (finisher)   R: ragdoll yourself', HW / 2, HH - 10);
+  }
+  ctx.restore();
+}
+
+/* frame loop */
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 1 / 20); last = now;
+  if (!G.paused) update(dt);
+  render();
+  requestAnimationFrame(frame);
+}
+
+/* ---- layout: portrait-first.  Portrait: canvas on top, touch pad area below.
+        Landscape / desktop: canvas fills the window, controls overlay the corners. ---- */
+const saProbe = document.getElementById('sa');
+function resize() {
+  const vw = innerWidth, vh = innerHeight;
+  const cs = getComputedStyle(saProbe);
+  VIEW.sat = parseFloat(cs.paddingTop) || 0; VIEW.sab = parseFloat(cs.paddingBottom) || 0;
+  VIEW.sal = parseFloat(cs.paddingLeft) || 0; VIEW.sar = parseFloat(cs.paddingRight) || 0;
+  const portrait = vh > vw * 1.05;
+  const ctrlH = (IS_TOUCH && portrait) ? Math.round(clamp(vh * .34, 230, 340) + VIEW.sab) : 0;
+  const cssW = vw, cssH = vh - ctrlH, dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const k = portrait ? cssW / 380 : cssH / 540;             // css px per world unit (portrait shows 380 units across: zoomed in)
+  Object.assign(VIEW, { k, dpr, portrait, cssW, cssH, vw: cssW / k, vh: cssH / k });
+  cv.style.width = cssW + 'px'; cv.style.height = cssH + 'px';
+  cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr);
+  // touch control sizing
+  const b = portrait ? Math.min(vw * .185, (ctrlH - VIEW.sab) * .31) : clamp(Math.min(vw, vh) * .14, 54, 88);
+  const lift = portrait ? Math.max(12, (ctrlH - VIEW.sab - (2 * b + 12)) / 2) : 14;
+  touchUI.style.setProperty('--b', b + 'px'); touchUI.style.setProperty('--lift', lift + 'px');
+  updateCamera(0, true);
+}
+function updateCamera(dt, snap) {
+  const look = P.face * 46;
+  const target = clamp(P.x + look - VIEW.vw / 2, 0, Math.max(0, WORLD_W - VIEW.vw));
+  G.camX = snap ? target : G.camX + (target - G.camX) * (1 - Math.exp(-dt * 6));
+  G.camY = VIEW.portrait ? Math.max(0, GROUND_Y - .74 * VIEW.vh) : 0;
+}
+addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 250));
+if (window.visualViewport) visualViewport.addEventListener('resize', resize);
+
+/* ---- input: keyboard ---- */
+const KEYMAP = { ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right', ArrowUp:'jump', KeyW:'jump',
+                 KeyJ:'punch', KeyZ:'punch', KeyK:'kick', KeyX:'kick', Space:'jump', KeyR:'ragdoll' };
+function press(n) {
+  if (n in input) input[n] = 1;
+  else if (n === 'ragdoll') ragdollPlayer();
+  else buf[n] = T;
+}
+function release(n) { if (n in input) input[n] = 0; }
+addEventListener('keydown', e => { const n = KEYMAP[e.code]; if (!n) return; e.preventDefault(); if (!e.repeat) press(n); });
+addEventListener('keyup', e => { const n = KEYMAP[e.code]; if (n) { e.preventDefault(); release(n); } });
+addEventListener('blur', () => { for (const k in input) input[k] = 0; });
+
+/* ---- input: on-screen touch buttons (multi-touch via pointer events) ---- */
+const touchUI = document.getElementById('touch');
+if (IS_TOUCH) touchUI.classList.add('show');
+touchUI.querySelectorAll('.btn').forEach(b => {
+  const n = b.dataset.k;
+  b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('on'); press(n); });
+  const up = e => { e.preventDefault(); b.classList.remove('on'); release(n); };
+  b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
+  b.addEventListener('contextmenu', e => e.preventDefault());
+});
+// stop iOS double-tap zoom / pinch / scroll
+['gesturestart', 'gesturechange', 'dblclick'].forEach(ev => document.addEventListener(ev, e => e.preventDefault()));
+document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+
+// debug / test hooks
+window.__game = { VIEW, P, E, G, fighters, press, release, ragdollPlayer, startRagdoll, ATK, get T() { return T; }, update, render };
+resize();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
