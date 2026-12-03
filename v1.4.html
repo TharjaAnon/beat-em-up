@@ -1,0 +1,2219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Beat 'Em Up">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#0b0710">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Beat 'Em Up 1.0 - DOA-style fight feel</title>
+<style>
+  html,body{margin:0;padding:0;width:100%;height:100%;background:#0b0710;overflow:hidden;position:fixed;inset:0;touch-action:none;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
+    -webkit-text-size-adjust:none;text-size-adjust:none;overscroll-behavior:none}
+  canvas{position:fixed;left:0;top:0;display:block;touch-action:none;-webkit-user-select:none;user-select:none}
+  /* hidden probe: lets JS read the safe-area insets */
+  #sa{position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;
+    padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+  #touch{position:fixed;inset:0;pointer-events:none;display:none;--b:88px;--lift:16px;
+    --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
+  #touch.show{display:block}
+  .btn{position:absolute;box-sizing:border-box;border-radius:50%;pointer-events:auto;touch-action:none;
+    width:var(--b);height:var(--b);background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.42);color:#fff;
+    font:800 calc(var(--b)*.24)/1 system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;
+    text-shadow:0 1px 3px #000;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  .btn.on{background:rgba(255,110,160,.6);border-color:#fff;transform:scale(.95)}
+  .dp{position:absolute;left:calc(var(--sal) + 14px);bottom:calc(var(--sab) + var(--lift));width:calc(var(--b)*2 + 14px);height:var(--b);pointer-events:none}
+  .dp .btn{border-radius:26%;top:0;font-size:calc(var(--b)*.36)}
+  #bL{left:0}#bR{right:0}
+  .ac{position:absolute;right:calc(var(--sar) + 14px);bottom:calc(var(--sab) + var(--lift));width:calc(var(--b)*2 + 12px);height:calc(var(--b)*2 + 12px);pointer-events:none}
+  #bJ{left:calc(var(--b)*.5 + 6px);top:0;background:rgba(150,255,170,.22)}
+  #bP{left:0;bottom:0;background:rgba(255,140,100,.26)}
+  #bK{right:0;bottom:0;background:rgba(120,170,255,.26)}
+  #bR2{right:calc(var(--sar) + 10px);top:calc(var(--sat) + 62px);width:44px;height:44px;font-size:15px;background:rgba(255,255,255,.1)}
+  #bP2,#bK2{right:calc(var(--sar) + 10px);width:44px;height:44px;font-size:13px}
+  #bP2{top:calc(var(--sat) + 112px);background:rgba(255,140,100,.2)}
+  #bK2{top:calc(var(--sat) + 162px);background:rgba(120,170,255,.2)}
+  #bM{right:calc(var(--sar) + 10px);top:calc(var(--sat) + 212px);width:44px;height:44px;font-size:11px;background:rgba(255,230,120,.18)}
+  #bT{right:calc(var(--sar) + 10px);top:calc(var(--sat) + 312px);width:44px;height:44px;font-size:11px;background:rgba(255,200,90,.28)}
+  #bG{right:calc(var(--sar) + 10px);top:calc(var(--sat) + 262px);width:44px;height:44px;font-size:11px;background:rgba(160,230,255,.22)}
+  /* move pad: 6 punches + 6 kicks, switchable between set A and set B */
+  #mv{position:absolute;display:none;left:50%;transform:translateX(-50%);bottom:var(--mvb,200px);width:var(--mvw,360px);
+    grid-template-columns:repeat(7,1fr);gap:5px;pointer-events:none}
+  #mv.open{display:grid}
+  #mv .btn{position:relative;width:auto;height:var(--mvh,38px);border-radius:10px;font-size:calc(var(--mvh)*.29);letter-spacing:-.02em;padding:0}
+  #mv .mp{background:rgba(255,140,100,.30)}
+  #mv .mk{background:rgba(120,170,255,.30)}
+  #mv #bSet{grid-row:1/3;grid-column:1;height:auto;background:rgba(255,230,120,.28);flex-direction:column;line-height:1.1;text-align:center}
+  #selectScreen{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box;overflow:auto;background:radial-gradient(circle at 50% 15%,#59305f 0,#1a102b 48%,#090711 100%);touch-action:auto;-webkit-user-select:none;user-select:none}
+  #selectScreen.hidden{display:none}
+  .select-panel{width:min(760px,100%);padding:22px 20px 18px;border:1px solid rgba(255,220,240,.28);border-radius:22px;background:rgba(13,8,25,.86);box-shadow:0 18px 70px rgba(0,0,0,.5);color:#fff;text-align:center;font-family:system-ui,-apple-system,sans-serif}
+  .select-kicker{margin:0;color:#ffb0d0;font-size:12px;font-weight:900;letter-spacing:.22em}
+  .select-title{margin:5px 0 4px;font-size:clamp(24px,5vw,42px);font-weight:950;letter-spacing:.05em;text-shadow:0 3px 0 #2a0a30}
+  .select-subtitle{margin:0 0 15px;color:rgba(255,255,255,.72);font-size:13px}
+  .select-modes{display:flex;gap:8px;justify-content:center;margin:0 auto 14px}
+  #modeOpponent{display:none}
+  .select-mode,.select-start{border:1px solid rgba(255,255,255,.36);border-radius:999px;background:#2a1b43;color:#fff;font:900 12px system-ui,sans-serif;letter-spacing:.08em;padding:10px 16px;touch-action:manipulation}
+  .select-mode.active{background:linear-gradient(180deg,#ff6e9b,#b83e78);border-color:#ffd6e6;box-shadow:0 0 18px rgba(255,90,150,.35)}
+  .roster-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:0 auto 15px}
+  .roster-card{min-height:94px;padding:9px 6px 8px;border:1px solid rgba(255,255,255,.18);border-radius:14px;background:linear-gradient(160deg,rgba(255,255,255,.12),rgba(255,255,255,.04));color:#fff;touch-action:manipulation;font-family:system-ui,sans-serif}
+  .roster-card.selected{border-color:#ffe06b;box-shadow:0 0 0 2px rgba(255,224,107,.22),0 0 22px rgba(255,168,90,.25);background:linear-gradient(160deg,rgba(255,190,115,.28),rgba(255,255,255,.06))}
+  .roster-card.opponent{border-color:#8fdfff;box-shadow:0 0 0 2px rgba(143,223,255,.2)}
+  .roster-swatch{display:block;width:42px;height:42px;margin:0 auto 6px;border-radius:50%;border:3px solid rgba(255,255,255,.7);box-shadow:inset 0 -7px 0 rgba(0,0,0,.18),0 3px 8px rgba(0,0,0,.3)}
+  .roster-name{display:block;font-size:12px;font-weight:950;letter-spacing:.03em}
+  .roster-tag{display:block;margin-top:3px;color:rgba(255,255,255,.65);font-size:9px;font-weight:700;line-height:1.1}
+  .select-status{min-height:18px;margin:0 0 12px;color:#ffd86a;font-size:12px;font-weight:800}
+  .select-start{min-width:210px;background:linear-gradient(180deg,#ffcf63,#db6b38);border-color:#fff0bd;color:#2a1023;font-size:14px;padding:13px 22px;box-shadow:0 5px 0 #7e302f,0 0 22px rgba(255,180,90,.25)}
+  .select-start:active,.select-mode:active,.roster-card:active{transform:translateY(1px)}
+  #quick{position:absolute;display:none;left:12px;right:12px;bottom:calc(var(--sab) + 8px);grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;pointer-events:none}
+  #touch.show #quick{display:grid}
+  #quick .btn{position:relative;width:auto;height:52px;border-radius:12px;font-size:10px;letter-spacing:-.03em;pointer-events:auto}
+  #quick .qp{background:rgba(255,140,100,.36)} #quick .qk{background:rgba(120,170,255,.36)} #quick .qg{background:rgba(160,230,255,.30)}
+  #quick .qt{background:rgba(255,200,90,.36)} #quick .qs{background:rgba(255,110,170,.48);border-color:rgba(255,220,240,.75);font-weight:950} #quick .qm{background:rgba(190,150,255,.46);border-color:rgba(230,215,255,.75);font-weight:950}
+  @media (max-width:520px){
+    .select-panel{padding:18px 12px 14px}.roster-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.roster-card{min-height:82px}.roster-swatch{width:34px;height:34px}
+  }
+  @media (orientation:portrait){#touch.show .dp,#touch.show .ac{bottom:calc(var(--sab) + 78px)}#touch.show #bP2,#touch.show #bK2{display:none}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="sa"></div>
+<div id="selectScreen">
+  <div class="select-panel">
+    <p class="select-kicker">BEAT 'EM UP</p>
+    <h1 class="select-title">CHOOSE YOUR FIGHTER</h1>
+    <p class="select-subtitle">Tap your character, then start the fight. Your opponent is selected at random.</p>
+    <div class="select-modes"><button class="select-mode active" id="modePlayer" type="button">PLAYER</button><button class="select-mode" id="modeOpponent" type="button">OPPONENT</button></div>
+    <div class="roster-grid" id="rosterGrid"></div>
+    <div class="select-status" id="selectStatus"></div>
+    <button class="select-start" id="startBattle" type="button">START BATTLE</button>
+  </div>
+</div>
+<div id="touch">
+  <div class="dp">
+    <div class="btn" id="bL" data-k="left">&#9664;</div>
+    <div class="btn" id="bR" data-k="right">&#9654;</div>
+  </div>
+  <div class="ac">
+    <div class="btn" id="bJ" data-k="jump">JUMP</div>
+    <div class="btn" id="bP" data-k="punch">PUNCH</div>
+    <div class="btn" id="bK" data-k="kick">KICK</div>
+  </div>
+  <div class="btn" id="bR2" data-k="ragdoll">R</div>
+  <div class="btn" id="bP2" data-k="cycP">P+</div>
+  <div class="btn" id="bK2" data-k="cycK">K+</div>
+  <div class="btn" id="bM" data-k="mvToggle">MOVES</div>
+  <div class="btn" id="bG" data-k="guard">HOLD</div>
+  <div class="btn" id="bT" data-k="throw">THROW</div>
+  <div id="quick">
+    <div class="btn qp" id="qP" data-k="punch">PUNCH</div>
+    <div class="btn qk" id="qK" data-k="kick">KICK</div>
+    <div class="btn qt" id="qT" data-k="throw">THROW</div>
+    <div class="btn qg" id="qG" data-k="guard">HOLD</div>
+    <div class="btn qs" id="qS" data-k="cycP">P+</div>
+    <div class="btn qm" id="qM" data-k="cycK">K+</div>
+  </div>
+  <div id="mv"></div>
+</div>
+
+<script>
+/* ==========================================================================
+   BEAT 'EM UP 0.9  -  same 0.6/0.8 fight, drawn with picker Body 3A + Face D1 + High Ponytail + Clean Cel
+   --------------------------------------------------------------------------
+   Layout of this file
+     1. constants / helpers
+     2. rig:  skeleton dimensions, poses, forward-kinematics (FK)
+     3. animation data (keyframed attack poses, walk cycle, etc.)
+     4. ragdoll:  verlet points + constraints
+     5. drawing:  filled/shaded body parts, hair, face, background, HUD
+     6. fighters: player input, enemy AI, combat, hit effects
+     7. main loop, input (keyboard + touch)
+   Every character is one skeleton of joints.  FK poses and the ragdoll both
+   produce the SAME joint structure (J) so a single renderer draws either.
+   ========================================================================== */
+(() => {
+'use strict';
+
+/* ---------------------------------------------------------------- 1. setup */
+const W = 960, H = 540;                       // design resolution of the background art
+const GROUND_Y = 452;                         // strictly 2D: everyone stands on this one ground line
+const WORLD_W = 2400;                         // scrolling street length
+const X_MIN = 50, X_MAX = WORLD_W - 50;
+// camera / layout info, filled in by resize()
+const VIEW = { k: 1, dpr: 1, vw: W, vh: H, portrait: false, cssW: W, cssH: H, sat: 0, sab: 0, sal: 0, sar: 0 };
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const TAU = Math.PI * 2;
+
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp  = (a, b, t) => a + (b - a) * t;
+const rnd   = (a, b) => a + Math.random() * (b - a);
+const ease  = t => t * t * (3 - 2 * t);                 // smoothstep
+const sgn   = v => v < 0 ? -1 : 1;
+
+/* colour helper: lighten (+) / darken (-) a #rrggbb colour, memoised */
+const _mc = {};
+function mix(hex, a) {
+  const k = hex + a; if (_mc[k]) return _mc[k];
+  const n = hex[0] === '#' ? parseInt(hex.slice(1), 16) : hex.match(/\d+/g).reduce((v, x) => v * 256 + +x, 0);
+  let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  const t = a >= 0 ? 255 : 0, w = Math.abs(a);
+  r = Math.round(lerp(r, t, w)); g = Math.round(lerp(g, t, w)); b = Math.round(lerp(b, t, w));
+  return _mc[k] = `rgb(${r},${g},${b})`;
+}
+
+/* ------------------------------------------------------------------ 2. rig */
+/* Body 3A + Face D1 + High Ponytail + Clean Cel, computed exactly as in picker.html.
+   D/B/Y are `let` so use(c) can install a fighter's style before FK and drawing. */
+const BASE_OUT = { skin:'#ffe0cc', hair:'#3a2418', hair2:'#c98a5a', eye:'#c8506a', top:'#222230', trim:'#e2bc62', under:'#a8243a', bottom:'#2c2838', belt:'#e2bc62',
+  boots:'#22202c', sole:'#f1e6d0', glove:'#262432', sock:'#f4eef2', accent:'#e2bc62', outline:'#3b1f2e' };
+const BASE_D = { thigh:75, shin:64, torso:38, headDist:23, uarm:33, farm:30, foot:6.5 };
+const BASE_B = { hipF:9, hipB:12, waistF:5.6, waistB:6.2, waistT:.34, bustF:11.5, bustB:7.6, bustT:.70, beltT:.18, hemFrac:.42 };
+const BASE_Y = { head:1.04, lw:.7, shade:1, hair:'pony', top:'jacket', bottom:'shorts', legwear:'thigh', bootH:.78, glove:'fingerless', sleeve:'long', blush:.2 };
+const mkStyle = (o, pal, y) => ({ ...o, D:{ ...BASE_D }, B:{ ...BASE_B }, Y:{ ...BASE_Y, ...(y || {}) }, pal });
+const AKP = { hair:'#7a4430', hair2:'#e0a06c', eye:'#b06a28', top:'#f6f4fa', trim:'#2f4a8a', under:'#f6f4fa', bottom:'#34559c', belt:'#7a3a2a', boots:'#d23440', sole:'#f6f2ee', glove:'#c82e3c', accent:'#e8404c' };
+const AKY = { top:'tank', bottom:'skirt', legwear:'none', bootH:.72, sleeve:'none' };
+const body = (n, name, desc, d, b, y) => ({ name:'Body ' + n, label:name, title:name, rar:'', stars:0, elem:['#c8a0e8','#2c1c44'], desc,
+  D:{ ...BASE_D, ...d }, B:{ ...BASE_B, ...b }, Y:{ ...BASE_Y, ...AKY, wl:1, al:1, ...y }, pal:{ ...AKP } });
+const B3D = { thigh:76, shin:66, torso:39 };
+const B3B = { bustF:14.2, bustB:8, waistF:5.2, waistB:5.8, hipF:10.4, hipB:15.2 };
+const v = (n, name, desc, d, b, y) => body(n, name, desc, { ...B3D, ...d }, { ...B3B, ...b }, { wl:1.35, al:1.02, head:1, ...y });
+const STYLES = [
+ v('3A','Your Pick','Body 3 exactly as you chose it.', {}, {}, {}),
+ v('3B','Long Legs','Body 3 with noticeably longer legs.', { thigh:86, shin:76 }, {}, { head:.98 }),
+ v('3C','Hourglass','Narrower waist with wider hips.', {}, { waistF:3.8, waistB:4.4, hipB:17.4, hipF:11 }, { wl:1.42 }),
+ v('3D','Toned','Firmer arms and shoulders with a straighter waist.', { uarm:34 }, { waistF:6.8, waistB:7.4, bustB:9.4, hipB:14.2 }, { al:1.38, wl:1.32 }),
+ v('3E','Plush','Softer, thicker thighs, arms and middle.', { thigh:72, shin:62 }, { waistF:7.8, waistB:8.2, hipB:17, hipF:12.4, bustF:14.8 }, { wl:1.6, al:1.28 }),
+ v('3F','Slender Tall','A lighter, taller take with a smaller head.', { thigh:84, shin:72, torso:40, headDist:25 }, { bustF:12.6, hipB:13.8 }, { wl:1.15, al:.9, head:.92 }),
+];
+const D0 = { shape:0, ew:1, eh:.86, tilt:-.15, brow:-1, lash:.95, mouth:3, blush:.38 };
+const FACE_BASE = { shape:0, ew:1, eh:1, tilt:0, brow:0, bt:.8, lash:1, mouth:0, ey:0, iris:1, blush:.2, lip:null };
+const fc = (name, o) => ({ ...FACE_BASE, ...D0, name, ...o });
+const FACES = [
+ fc('D1  Your Pick', {}),
+ fc('D2  Doe Eyes', { ew:1.12, eh:1.08, ey:.4, iris:1.08 }),
+ fc('D3  Graceful', { shape:1, eh:.72, lash:1.15, mouth:0, blush:.22, lip:'#d86a78' }),
+ fc('D4  Cheerful', { shape:3, eh:.98, tilt:-.04, brow:-1.8, mouth:4, blush:.5 }),
+ fc('D5  Dreamy', { eh:.6, tilt:-.2, brow:-1.3, lash:1.3, mouth:0, ey:.4 }),
+ fc('D6  Confident', { shape:2, eh:.82, tilt:.02, brow:.2, mouth:0, blush:.24, lash:1.2 }),
+ fc('DOA Ayane', { shape:2, ew:.92, eh:.78, tilt:.05, brow:.6, lash:1.25, mouth:1, blush:.18, lip:'#b24a6b' }),
+ fc('DOA Kasumi', { shape:1, ew:1.03, eh:.98, tilt:-.1, brow:-1.4, lash:1.05, mouth:0, blush:.32, lip:'#d86a78' }),
+ fc('DOA Tina', { shape:0, ew:1.14, eh:.9, tilt:.02, brow:-.2, lash:.9, mouth:2, blush:.18 }),
+ fc('DOA Honoka', { shape:3, ew:1.18, eh:1.08, tilt:-.12, brow:-1.6, lash:1.1, mouth:4, blush:.55, lip:'#df6d8e' }),
+ fc('DOA Marie Rose', { shape:1, ew:1.05, eh:.73, tilt:-.18, brow:-1.3, lash:1.35, mouth:1, blush:.22, lip:'#ce648b' }),
+ fc('DOA Helena', { shape:2, ew:.94, eh:.8, tilt:0, brow:.2, lash:1.2, mouth:0, blush:.2, lip:'#b95f71' }),
+ fc('DOA Christie', { shape:2, ew:.86, eh:.76, tilt:.08, brow:.6, lash:1.15, mouth:2, blush:.12, lip:'#a63c62' }),
+];
+const HAIRS = [ ['pony','H1  High Ponytail'], ['long','H2  Long Flowing'], ['twin','H3  Twin Tails'], ['low','H4  Low Ponytail'], ['bun','H5  Top Bun'], ['bob','H6  Short Bob'] ];
+let faceSel = 0, hairSel = 0;
+const FINISH = [ { name:'Clean Cel', line:1, grad:1 }, { name:'Soft Painted', line:.5, grad:2.3, soft:-.38 }, { name:'Bold Comic', line:2.1, grad:0, dark:'#160a12' }, { name:'Flat Minimal', line:0, grad:0 } ];
+let FIN = FINISH[0];
+const RIVAL = { skin:'#f3c9ae', hair:'#2a2438', hair2:'#6a5a8a', eye:'#d04848', top:'#7a2038', trim:'#c8c8d8', under:'#1e1c28', bottom:'#24222e', belt:'#c8c8d8', boots:'#5a1a2c', glove:'#1e1c28', sock:'#1c1a24', accent:'#e04858' };
+/* Dead or Alive-inspired costume palettes.  These are outfit presets only:
+   every fighter keeps the same shared skeleton, animations, and combat logic. */
+const makeDOACostume = (name, palette, y, hi, fi) => ({
+  name, outfit: { ...BASE_OUT, ...palette }, Y: y, hi, fi,
+});
+const DOA_COSTUMES = [
+  makeDOACostume('AYANE',
+    { skin:'#f2c6ae', hair:'#35234f', hair2:'#8e5eb7', eye:'#7b3b87', top:'#4c1f6d', trim:'#e98bb2', under:'#a32f61', bottom:'#2d1f46', belt:'#e98bb2', boots:'#5b245f', glove:'#2b183f', sock:'#ead8e9', accent:'#e34f9b' },
+    { top:'jacket', bottom:'shorts', legwear:'thigh', sleeve:'long', hair:'ayane' }, 1, 6),
+  makeDOACostume('KASUMI',
+    { skin:'#ffe0cc', hair:'#7a4430', hair2:'#e0a06c', eye:'#b06a28', top:'#fff8f0', trim:'#d64b58', under:'#fff8f0', bottom:'#b52f47', belt:'#d64b58', boots:'#d23440', glove:'#c82e3c', sock:'#f6f2ee', accent:'#e8404c' },
+    { top:'tank', bottom:'skirt', legwear:'none', sleeve:'none', hair:'kasumi' }, 1, 7),
+  makeDOACostume('TINA',
+    { skin:'#f6d1ba', hair:'#d9a43a', hair2:'#ffe28a', eye:'#4c82b8', top:'#e9f7fb', trim:'#2f91b4', under:'#f5ffff', bottom:'#173a68', belt:'#e6b83e', boots:'#f3f0e8', glove:'#2f91b4', sock:'#f5ffff', accent:'#2e9fc5' },
+    { top:'tank', bottom:'shorts', legwear:'none', sleeve:'none', hair:'tina' }, 0, 8),
+  makeDOACostume('HONOKA',
+    { skin:'#ffe0cb', hair:'#e48ba7', hair2:'#ffc5d4', eye:'#a83f6f', top:'#ff9a45', trim:'#fff0cf', under:'#fff0cf', bottom:'#e65c91', belt:'#fff0cf', boots:'#fff5ea', glove:'#ef7c91', sock:'#fff5ea', accent:'#f04f87' },
+    { top:'tank', bottom:'skirt', legwear:'none', sleeve:'none', hair:'honoka' }, 2, 9),
+  makeDOACostume('MARIE ROSE',
+    { skin:'#ffe3d2', hair:'#e4c8df', hair2:'#fff0f7', eye:'#6384c9', top:'#26365f', trim:'#f1b4d2', under:'#e9edf8', bottom:'#171e3c', belt:'#f1b4d2', boots:'#20284e', glove:'#20284e', sock:'#f6f0fb', accent:'#e98fc1' },
+    { top:'jacket', bottom:'skirt', legwear:'thigh', sleeve:'long', hair:'marie' }, 5, 10),
+  makeDOACostume('HELENA',
+    { skin:'#f4cfb9', hair:'#d8bb73', hair2:'#fff0a5', eye:'#4e85a6', top:'#f5f7fb', trim:'#5e9dbd', under:'#dcecf2', bottom:'#24425d', belt:'#c99d4c', boots:'#315a76', glove:'#5e9dbd', sock:'#eef5f4', accent:'#6ec2d5' },
+    { top:'jacket', bottom:'pants', legwear:'none', sleeve:'long', hair:'helena' }, 1, 11),
+  makeDOACostume('CHRISTIE',
+    { skin:'#e9bca8', hair:'#d7d9e4', hair2:'#ffffff', eye:'#6f3b75', top:'#2b1e35', trim:'#c84a67', under:'#15111e', bottom:'#16131e', belt:'#c84a67', boots:'#241827', glove:'#1b1424', sock:'#dcd2e2', accent:'#e44e70' },
+    { top:'jacket', bottom:'pants', legwear:'none', sleeve:'long', hair:'christie' }, 3, 12),
+];
+const DOA_STYLES = {
+  AYANE:    { tag:'EVASIVE NINJA', ai:'evasive', speed:1.08, damage:.94, knockback:.92, stun:1.05, launch:1.08 },
+  KASUMI:   { tag:'BALANCED NINJA', ai:'balanced', speed:1.03, damage:1.00, knockback:1.00, stun:1.00, launch:1.04 },
+  TINA:     { tag:'POWER GRAPPLER', ai:'grappler', speed:.92, damage:1.12, knockback:1.22, stun:.98, launch:1.04 },
+  HONOKA:   { tag:'VERSATILE', ai:'versatile', speed:1.00, damage:1.02, knockback:1.02, stun:1.02, launch:1.02 },
+  'MARIE ROSE': { tag:'COUNTER TRICKSTER', ai:'counter', speed:1.04, damage:.94, knockback:.95, stun:1.16, launch:1.00 },
+  HELENA:   { tag:'DEFENSIVE GRACE', ai:'defensive', speed:.96, damage:.98, knockback:.96, stun:1.10, launch:1.00 },
+  CHRISTIE: { tag:'RUTHLESS STRIKER', ai:'aggressive', speed:1.10, damage:1.04, knockback:1.02, stun:.98, launch:1.00 },
+};
+let D = BASE_D, B = BASE_B, Y = BASE_Y;
+function use(c) { D = c.st.D; B = c.st.B; Y = { ...c.st.Y, hair: c.costume?.hair || c.st.Y.hair || HAIRS[c.hi == null ? hairSel : c.hi][0] }; }
+const STYLE_3A = STYLES[0];
+const FACE_D1 = FACES[0];
+D = { ...STYLE_3A.D, headR: 16 };
+B = { ...STYLE_3A.B };
+Y = { ...STYLE_3A.Y, hair: HAIRS[0][0] };
+let PASS = 0, OUTL = '#2a1624';
+
+
+/* A POSE is a plain object of numbers (so it can be interpolated).
+   Limb angles are measured from "hanging straight down", positive = swinging
+   forward (the direction the fighter faces).
+     lean  torso forward lean       head  extra head tilt        hx  pelvis shift (px)
+     aF1/aF2  front arm: shoulder angle / elbow flexion
+     aB1/aB2  back arm
+     lF1/lF2  front leg: hip angle / knee flexion (shin = hip - knee)
+     lB1/lB2  back leg
+     bFront   1 = draw the back arm in front of the torso (cross punch)       */
+const IDLE = { hx:3, lean:.08, head:-.04, aF1:.72, aF2:1.42, aB1:.32, aB2:1.65,
+               lF1:.14, lF2:.16, lB1:-.10, lB2:.22, bFront:0 };
+const mk = o => Object.assign({}, IDLE, o);
+/* lineup / proportion-check pose: arms clear of the torso so the hourglass reads */
+const POSE_SHOW = mk({ hx:4, lean:.06, head:-.03, aF1:.22, aF2:.85, aB1:-.42, aB2:.7,
+                       lF1:.14, lF2:.16, lB1:-.10, lB2:.22, bFront:0 });
+function lerpPose(a, b, t) {
+  const o = {}; for (const k in IDLE) o[k] = lerp(a[k], b[k], t); return o;
+}
+
+/* ---- keyframed animations -------------------------------------------------
+   keys: [time, partialPose] -- merged onto IDLE and smoothstep-interpolated.  */
+const STRIKE_JAB   = { aF1:1.5, aF2:.05, lean:.28, hx:12, lF1:.66, lF2:.46, lB1:-.5, lB2:.1, head:-.15 };
+const STRIKE_CROSS = { bFront:1, aB1:1.5, aB2:.05, lean:.36, hx:16, aF1:.5, aF2:2.1, lF1:.72, lF2:.6, lB1:-.62, lB2:.32, head:-.18 };
+const STRIKE_HOOK  = { aF1:1.85, aF2:-.1, lean:.48, hx:22, lF1:.85, lF2:.7, lB1:-.72, lB2:.2, aB1:-.6, aB2:.9, head:-.2 };
+const STRIKE_KICK  = { lean:-.40, head:.12, lF1:1.52, lF2:.03, lB1:-.2, lB2:.15, aF1:.1, aF2:.9, aB1:-1.1, aB2:.2, hx:-6 };
+const WIND_KICK    = { lean:-.12, lF1:.95, lF2:1.75, lB1:-.1, lB2:.1, aF1:.4, aF2:1.4, aB1:-.3, aB2:.8, hx:-4 };
+
+const ATK = {
+  jab:   { dur:.30, hit:[.10,.17], reach:80, dmg:8,  kb:140, stun:.32, hs:.05, shake:3,  lunge:140,
+           keys:[[0,{}],[.06,{aF1:.4,aF2:2.3,lean:.05,hx:-3}],[.11,STRIKE_JAB],[.17,STRIKE_JAB],[.30,{}]] },
+  cross: { dur:.34, hit:[.12,.19], reach:84, dmg:9,  kb:170, stun:.34, hs:.06, shake:4,  lunge:160,
+           keys:[[0,{}],[.07,{bFront:1,aB1:.1,aB2:2.2,lean:-.02,hx:-6,aF1:1,aF2:1.9}],[.125,STRIKE_CROSS],[.19,STRIKE_CROSS],[.34,{}]] },
+  hook:  { dur:.52, hit:[.20,.28], reach:88, dmg:12, kb:360, stun:.5,  hs:.10, shake:7,  lunge:220, strong:true,
+           keys:[[0,{}],[.10,{aF1:-.9,aF2:.9,lean:-.12,hx:-8,lF1:.5,lF2:.9,lB1:-.5,lB2:.5}],[.21,STRIKE_HOOK],[.29,STRIKE_HOOK],[.52,{}]] },
+  kick:  { dur:.58, hit:[.18,.28], reach:104, dmg:14, kb:420, stun:.5, hs:.11, shake:7, lunge:90, finisher:true,
+           keys:[[0,{}],[.12,WIND_KICK],[.20,STRIKE_KICK],[.30,STRIKE_KICK],[.58,{}]] },
+  // enemy attacks: same body animation, slower wind-up so you can read them
+  eJab:  { dur:.78, hit:[.44,.52], reach:76, dmg:7,  kb:150, stun:.3, hs:.05, shake:3, lunge:90, enemy:true,
+           keys:[[0,{}],[.38,{aF1:.3,aF2:2.4,lean:.02,hx:-7}],[.45,STRIKE_JAB],[.53,STRIKE_JAB],[.78,{}]] },
+  eKick: { dur:.95, hit:[.52,.62], reach:98, dmg:10, kb:260, stun:.4, hs:.07, shake:5, lunge:40, enemy:true,
+           keys:[[0,{}],[.46,WIND_KICK],[.54,STRIKE_KICK],[.64,STRIKE_KICK],[.95,{}]] },
+};
+
+/* ---- extended move set: 6 punches + 6 kicks (same pose format as above) ---- */
+// PUNCHES
+const WIND_UPPER   = { lean:.38,  head:-.10, hx:2,   aF1:.15,  aF2:.45,  aB1:.70,  aB2:2.10, lF1:.80, lF2:1.15, lB1:-.30, lB2:.58 };
+const STRIKE_UPPER = { lean:.20,  head:-.22, hx:14,  aF1:2.35, aF2:.35,  aB1:.60,  aB2:2.00, lF1:.55, lF2:.35,  lB1:-.44, lB2:.04 };
+const WIND_OVER    = { lean:-.10, head:0,    hx:-8,  aF1:2.90, aF2:1.00, aB1:.50,  aB2:1.90, lF1:.40, lF2:.55,  lB1:-.36, lB2:0 };
+const STRIKE_OVER  = { lean:.55,  head:-.25, hx:22,  aF1:1.35, aF2:.12,  aB1:-.50, aB2:.80,  lF1:.85, lF2:.70,  lB1:-.64, lB2:0 };
+const WIND_BODY    = { lean:.62,  head:-.20, hx:4,   aF1:-.35, aF2:1.20, aB1:.80,  aB2:2.00, lF1:.95, lF2:1.15, lB1:-.44, lB2:.48 };
+const STRIKE_BODY  = { lean:.60,  head:-.28, hx:14,  aF1:1.15, aF2:.05,  aB1:.90,  aB2:2.10, lF1:.95, lF2:1.05, lB1:-.60, lB2:.18 };
+const WIND_PALM    = { lean:-.08, head:0,    hx:-6,  aF1:.70,  aF2:2.20, aB1:.70,  aB2:2.30, lF1:.40, lF2:.55,  lB1:-.36, lB2:0 };
+const STRIKE_PALM  = { bFront:1, lean:.30, head:-.15, hx:14, aF1:1.55, aF2:.08, aB1:1.35, aB2:.18, lF1:.70, lF2:.55, lB1:-.54, lB2:0 };
+const WIND_ELBOW   = { lean:.04,  head:-.05, hx:-6,  aF1:.30,  aF2:2.90, aB1:.70,  aB2:2.10, lF1:.50, lF2:.60,  lB1:-.40, lB2:.02 };
+const STRIKE_ELBOW = { lean:.38,  head:-.18, hx:16,  aF1:1.30, aF2:2.45, aB1:.40,  aB2:2.10, lF1:.80, lF2:.60,  lB1:-.54, lB2:.14 };
+const WIND_SUPER   = { lean:.30,  head:-.10, hx:-4,  aF1:.60,  aF2:2.20, aB1:-.30, aB2:1.40, lF1:.70, lF2:1.00, lB1:-.50, lB2:.14 };
+const STRIKE_SUPER = { lean:.62,  head:-.30, hx:26,  aF1:1.62, aF2:.04,  aB1:-.90, aB2:.15,  lF1:.75, lF2:.65,  lB1:-1.05, lB2:.12 };
+// KICKS
+const WIND_TEEP    = { lean:-.10, head:.05,  hx:-4,  aF1:.50,  aF2:1.50, aB1:.20,  aB2:1.20, lF1:1.35, lF2:1.95, lB1:-.10, lB2:.15 };
+const STRIKE_TEEP  = { lean:-.28, head:.12,  hx:-6,  aF1:.20,  aF2:.90,  aB1:-.90, aB2:.40,  lF1:1.25, lF2:.04,  lB1:-.08, lB2:.12 };
+const WIND_ROUND   = { lean:-.22, head:.08,  hx:-6,  aF1:.30,  aF2:1.20, aB1:-.20, aB2:.80,  lF1:1.55, lF2:1.90, lB1:-.04, lB2:.10 };
+const STRIKE_ROUND = { lean:-.55, head:.18,  hx:-10, aF1:.20,  aF2:.70,  aB1:-1.30, aB2:.20, lF1:2.00, lF2:.02,  lB1:0,    lB2:.08 };
+const WIND_AXE     = { lean:-.50, head:.15,  hx:-10, aF1:.10,  aF2:.70,  aB1:-1.00, aB2:.50, lF1:2.70, lF2:.05,  lB1:.02,  lB2:.08 };
+const STRIKE_AXE   = { lean:.10,  head:-.12, hx:2,   aF1:1.00, aF2:1.00, aB1:-.80, aB2:.60,  lF1:1.15, lF2:.04,  lB1:-.18, lB2:.28 };
+const WIND_SWEEP   = { lean:.30,  head:-.05, hx:-6,  aF1:.20,  aF2:1.20, aB1:-.20, aB2:1.10, lF1:.90, lF2:1.80, lB1:.95,  lB2:1.75 };
+const STRIKE_SWEEP = { lean:.42,  head:-.20, hx:2,   aF1:-.60, aF2:.50,  aB1:-.90, aB2:.60,  lF1:.98, lF2:.02,  lB1:1.10, lB2:1.90 };
+const WIND_REAR    = { lean:.10,  head:0,    hx:-2,  aF1:.60,  aF2:1.80, aB1:.40,  aB2:1.80, lF1:.15, lF2:.25,  lB1:-.55, lB2:1.50 };
+const STRIKE_REAR  = { lean:-.38, head:.14,  hx:-4,  aF1:-.50, aF2:.70,  aB1:-.90, aB2:.40,  lF1:.10, lF2:.18,  lB1:1.62, lB2:.06 };
+const WIND_STOMP   = { lean:-.05, head:0,    hx:-2,  aF1:.70,  aF2:1.80, aB1:.50,  aB2:2.00, lF1:1.15, lF2:1.70, lB1:-.20, lB2:.20 };
+const STRIKE_STOMP = { lean:-.18, head:.08,  hx:-2,  aF1:.30,  aF2:1.00, aB1:-.70, aB2:.60,  lF1:.98, lF2:.42,  lB1:-.12, lB2:.20 };
+
+Object.assign(ATK, {
+  uppercut:  { dur:.50, hit:[.19,.28], reach:70,  dmg:11, kb:300, stun:.45, hs:.09, shake:6,  lunge:120, strong:true,
+               keys:[[0,{}],[.10,WIND_UPPER],[.20,STRIKE_UPPER],[.28,STRIKE_UPPER],[.50,{}]] },
+  overhand:  { dur:.58, hit:[.23,.32], reach:100, dmg:14, kb:380, stun:.50, hs:.11, shake:8,  lunge:240, strong:true,
+               keys:[[0,{}],[.12,WIND_OVER],[.24,STRIKE_OVER],[.32,STRIKE_OVER],[.58,{}]] },
+  bodyBlow:  { dur:.42, hit:[.15,.23], reach:92,  dmg:9,  kb:200, stun:.40, hs:.06, shake:4,  lunge:160,
+               keys:[[0,{}],[.08,WIND_BODY],[.16,STRIKE_BODY],[.23,STRIKE_BODY],[.42,{}]] },
+  palm:      { dur:.48, hit:[.18,.27], reach:86,  dmg:10, kb:440, stun:.40, hs:.08, shake:6,  lunge:130,
+               keys:[[0,{}],[.10,WIND_PALM],[.19,STRIKE_PALM],[.27,STRIKE_PALM],[.48,{}]] },
+  elbow:     { dur:.36, hit:[.12,.19], reach:62,  dmg:8,  kb:160, stun:.30, hs:.05, shake:3,  lunge:80,
+               keys:[[0,{}],[.06,WIND_ELBOW],[.12,STRIKE_ELBOW],[.19,STRIKE_ELBOW],[.36,{}]] },
+  superPunch:{ dur:.62, hit:[.24,.34], reach:108, dmg:13, kb:400, stun:.50, hs:.10, shake:7,  lunge:300, strong:true,
+               keys:[[0,{}],[.12,WIND_SUPER],[.24,STRIKE_SUPER],[.34,STRIKE_SUPER],[.62,{}]] },
+  teep:      { dur:.50, hit:[.19,.29], reach:98,  dmg:9,  kb:460, stun:.35, hs:.07, shake:5,  lunge:60,
+               keys:[[0,{}],[.10,WIND_TEEP],[.19,STRIKE_TEEP],[.29,STRIKE_TEEP],[.50,{}]] },
+  roundhouse:{ dur:.68, hit:[.26,.36], reach:96,  dmg:15, kb:440, stun:.50, hs:.12, shake:8,  lunge:110, finisher:true,
+               keys:[[0,{}],[.14,WIND_ROUND],[.26,STRIKE_ROUND],[.36,STRIKE_ROUND],[.68,{}]] },
+  axeKick:   { dur:.82, hit:[.36,.44], reach:100, dmg:17, kb:300, stun:.60, hs:.14, shake:10, lunge:70,  finisher:true,
+               keys:[[0,{}],[.24,WIND_AXE],[.36,STRIKE_AXE],[.44,STRIKE_AXE],[.82,{}]] },
+  sweep:     { dur:.66, hit:[.22,.34], reach:92,  dmg:10, kb:260, stun:.50, hs:.08, shake:5,  lunge:100, strong:true,
+               keys:[[0,{}],[.12,WIND_SWEEP],[.22,STRIKE_SWEEP],[.34,STRIKE_SWEEP],[.66,{}]] },
+  rearKick:  { dur:.56, hit:[.21,.31], reach:104, dmg:12, kb:380, stun:.45, hs:.09, shake:7,  lunge:100, strong:true,
+               keys:[[0,{}],[.12,WIND_REAR],[.21,STRIKE_REAR],[.31,STRIKE_REAR],[.56,{}]] },
+  stomp:     { dur:.44, hit:[.15,.24], reach:80,  dmg:7,  kb:180, stun:.35, hs:.06, shake:4,  lunge:70,
+               keys:[[0,{}],[.08,WIND_STOMP],[.15,STRIKE_STOMP],[.24,STRIKE_STOMP],[.44,{}]] },
+});
+
+/* ==========================================================================
+   MOVE SET B  -  12 NEW MOVES (6 punches + 6 kicks), same keyframed-pose format.
+   Pose angles are measured from "hanging straight down", + = forward.
+   Balance rules used for every pose:
+     - lunging punches: lean forward, pelvis (hx) forward, rear leg trails so BOTH feet
+       finish at the same ankle height (so nothing floats), rear arm swings back as counterweight
+     - high kicks: torso leans back, pelvis shifts back over the support leg, support leg
+       near-straight, arms flung out opposite the kicking leg
+   New optional move fields (all handled in the attack state):
+     win:[[start,end,mult],..]  several hit windows in one move (each can hit again, mult scales dmg/kb)
+     hop, hopAt                 jump impulse (px/s) launched at time hopAt (airborne attacks)
+     lt                         time the forward lunge starts (negative lunge = hop BACKWARD)
+     evade                      seconds of invulnerability at the start (slips / dodges)
+     pop                        launches the target upward (juggle)
+   ========================================================================== */
+// ---- PUNCHES ----
+// FLURRY: three quick jabs, front - rear - front, with a small forward shuffle
+const FL_CH1 = { lean:.10, head:-.06, hx:0,  aF1:.40, aF2:2.30, aB1:.55, aB2:2.00, lF1:.50, lF2:.40, lB1:-.34, lB2:.20 };
+const FL_J1  = { lean:.24, head:-.14, hx:10, aF1:1.52, aF2:.04, aB1:.60, aB2:2.00, lF1:.62, lF2:.44, lB1:-.46, lB2:.10 };
+const FL_CH2 = { bFront:1, lean:.14, head:-.08, hx:5, aF1:.80, aF2:1.90, aB1:.20, aB2:2.20, lF1:.56, lF2:.46, lB1:-.40, lB2:.14 };
+const FL_J2  = { bFront:1, lean:.30, head:-.16, hx:14, aF1:.55, aF2:2.00, aB1:1.50, aB2:.04, lF1:.68, lF2:.52, lB1:-.54, lB2:.18 };
+const FL_J3  = { lean:.36, head:-.20, hx:20, aF1:1.56, aF2:.02, aB1:.30, aB2:2.10, lF1:.80, lF2:.66, lB1:-.62, lB2:.18 };
+// LUNGE STRAIGHT: fencer's lunge. deep front knee, rear leg trails straight, rear arm thrown back
+const WIND_LUNGE   = { lean:.05, head:-.05, hx:-8, aF1:.60, aF2:2.20, aB1:.90, aB2:2.00, lF1:.55, lF2:.80, lB1:-.35, lB2:.40 };
+const STRIKE_LUNGE = { lean:.58, head:-.28, hx:28, aF1:1.58, aF2:.02, aB1:-.55, aB2:.70, lF1:1.10, lF2:1.15, lB1:-.75, lB2:.05 };
+// DOUBLE HAMMER: both fists overhead, then a full-body bow that slams them down
+const WIND_HAMMER   = { lean:-.15, head:.10, hx:-6, aF1:2.85, aF2:.50, aB1:2.70, aB2:.60, lF1:.40, lF2:.50, lB1:-.30, lB2:.10 };
+const STRIKE_HAMMER = { lean:.62, head:-.30, hx:18, aF1:.90, aF2:.20, aB1:.80, aB2:.30, lF1:.95, lF2:1.20, lB1:-.45, lB2:.50 };
+// RISING DRAGON: crouch, then leap with an uppercut. torso leans back slightly in the air, knees tuck
+const WIND_DRAGON   = { lean:.40, head:-.10, hx:-2, aF1:.20, aF2:.60, aB1:.60, aB2:2.00, lF1:.85, lF2:1.40, lB1:-.20, lB2:.80 };
+const STRIKE_DRAGON = { lean:-.18, head:.08, hx:6, aF1:2.85, aF2:.20, aB1:-.40, aB2:1.40, lF1:.70, lF2:1.40, lB1:.25, lB2:1.50 };
+const FALL_DRAGON   = { lean:.05, head:0, hx:2, aF1:1.30, aF2:1.00, aB1:.40, aB2:1.60, lF1:.50, lF2:.30, lB1:-.30, lB2:.20 };
+// SPIN BACKHAND: backfist whip. cocked high, counter-rotation of torso and rear arm
+const WIND_BACKHAND   = { lean:-.20, head:.15, hx:-10, aF1:1.10, aF2:2.40, aB1:1.00, aB2:1.20, lF1:.45, lF2:.50, lB1:-.40, lB2:.15 };
+const STRIKE_BACKHAND = { lean:.26, head:-.15, hx:14, aF1:1.62, aF2:.00, aB1:-1.00, aB2:.50, lF1:.75, lF2:.70, lB1:-.45, lB2:.10 };
+// WEAVE COUNTER: slip under a punch (low, forward) then rising rear cross. brief invulnerability
+const WIND_WEAVE   = { lean:.75, head:-.35, hx:4, aF1:.80, aF2:2.00, aB1:.40, aB2:2.20, lF1:1.00, lF2:1.50, lB1:.30, lB2:1.40 };
+const STRIKE_WEAVE = { bFront:1, lean:.38, head:-.20, hx:22, aF1:.30, aF2:2.20, aB1:1.45, aB2:.10, lF1:.85, lF2:.75, lB1:-.50, lB2:.10 };
+// ---- KICKS ----
+// SNAP KICK: upright, quick chamber-and-flick to the midsection
+const WIND_SNAP   = { lean:-.04, head:.02, hx:-3, aF1:.60, aF2:1.80, aB1:.30, aB2:1.60, lF1:1.20, lF2:2.00, lB1:-.10, lB2:.12 };
+const STRIKE_SNAP = { lean:-.20, head:.10, hx:-4, aF1:.30, aF2:1.00, aB1:-.70, aB2:.50, lF1:1.05, lF2:.10, lB1:-.10, lB2:.12 };
+// TWIN KICK: front leg, then switch: rear leg. support leg alternates, torso rocks back each time
+const TW_WIND1 = { lean:-.10, head:.04, hx:-4, aF1:.50, aF2:1.50, aB1:.20, aB2:1.20, lF1:1.20, lF2:1.90, lB1:-.06, lB2:.12 };
+const TW_K1    = { lean:-.25, head:.10, hx:-5, aF1:.20, aF2:.80, aB1:-.90, aB2:.40, lF1:1.45, lF2:.05, lB1:-.05, lB2:.10 };
+const TW_MID   = { lean:-.08, head:.02, hx:-2, aF1:.60, aF2:1.50, aB1:.30, aB2:1.30, lF1:.25, lF2:.25, lB1:.95, lB2:1.90 };
+const TW_K2    = { lean:-.40, head:.14, hx:-6, aF1:-.90, aF2:.50, aB1:.20, aB2:.90, lF1:.12, lF2:.15, lB1:1.55, lB2:.05 };
+// SKY RISER: low cocked leg whips straight up into the chin and pops the target into the air
+const WIND_SKY   = { lean:.22, head:-.05, hx:-2, aF1:.50, aF2:1.60, aB1:.60, aB2:1.80, lF1:.05, lF2:.90, lB1:-.30, lB2:.25 };
+const STRIKE_SKY = { lean:-.60, head:.20, hx:-8, aF1:.90, aF2:.60, aB1:-1.50, aB2:.20, lF1:2.30, lF2:.03, lB1:-.02, lB2:.05 };
+// FLYING KNEE: crouch, spring forward, knee driven up, body bows forward over it
+const WIND_KNEE   = { lean:.30, head:-.08, hx:-6, aF1:.30, aF2:1.20, aB1:.50, aB2:1.60, lF1:.80, lF2:1.50, lB1:-.15, lB2:.80 };
+const STRIKE_KNEE = { lean:.28, head:-.16, hx:12, aF1:.90, aF2:2.00, aB1:-.40, aB2:1.00, lF1:1.70, lF2:2.00, lB1:-.35, lB2:1.00 };
+const FALL_KNEE   = { lean:.10, head:0, hx:4, aF1:.60, aF2:1.50, aB1:.20, aB2:1.40, lF1:.60, lF2:.40, lB1:-.30, lB2:.20 };
+// DROP KICK: whole body flies horizontal, both feet forward, arms thrown back as counterweight
+const WIND_DROP   = { lean:.30, head:-.08, hx:-6, aF1:.30, aF2:1.20, aB1:.50, aB2:1.60, lF1:.80, lF2:1.40, lB1:-.20, lB2:.80 };
+const STRIKE_DROP = { lean:-1.10, head:.28, hx:-2, aF1:-1.30, aF2:.30, aB1:-1.60, aB2:.20, lF1:1.52, lF2:.03, lB1:1.30, lB2:.12 };
+const FALL_DROP   = { lean:-.20, head:.05, hx:0, aF1:.80, aF2:1.20, aB1:.30, aB2:1.20, lF1:.60, lF2:.40, lB1:-.20, lB2:.20 };
+// BACKSTEP KICK: hop BACKWARD while snapping the front foot out, torso leaning away
+const WIND_STEP   = { lean:-.10, head:.04, hx:-6, aF1:.50, aF2:1.60, aB1:.30, aB2:1.30, lF1:.90, lF2:1.60, lB1:-.20, lB2:.30 };
+const STRIKE_STEP = { lean:-.38, head:.12, hx:-8, aF1:.30, aF2:.90, aB1:-1.10, aB2:.30, lF1:1.35, lF2:.04, lB1:-.20, lB2:.60 };
+
+Object.assign(ATK, {
+  flurry:    { dur:.80, hit:[.12,.52], win:[[.12,.17,1],[.28,.33,1],[.44,.52,1.8]], reach:84, dmg:4, kb:80, stun:.24, hs:.04, shake:3, lunge:110, lt:.10, strong:false,
+               keys:[[0,{}],[.07,FL_CH1],[.12,FL_J1],[.17,FL_J1],[.23,FL_CH2],[.28,FL_J2],[.33,FL_J2],[.39,FL_CH1],[.44,FL_J3],[.52,FL_J3],[.80,{}]] },
+  lungeStraight:{ dur:.60, hit:[.22,.31], reach:112, dmg:12, kb:330, stun:.45, hs:.09, shake:6, lunge:280, strong:true,
+               keys:[[0,{}],[.12,WIND_LUNGE],[.22,STRIKE_LUNGE],[.31,STRIKE_LUNGE],[.60,{}]] },
+  doubleHammer:{ dur:.78, hit:[.34,.44], reach:84, dmg:15, kb:320, stun:.55, hs:.13, shake:10, lunge:90, strong:true, finisher:true,
+               keys:[[0,{}],[.20,WIND_HAMMER],[.34,STRIKE_HAMMER],[.44,STRIKE_HAMMER],[.78,{}]] },
+  risingDragon:{ dur:.72, hit:[.13,.32], reach:66, dmg:14, kb:280, stun:.66, hs:.10, shake:8, lunge:70, lt:.09, hop:480, hopAt:.09, pop:430, strong:true, finisher:true,
+               keys:[[0,{}],[.08,WIND_DRAGON],[.16,STRIKE_DRAGON],[.38,STRIKE_DRAGON],[.56,FALL_DRAGON],[.72,{}]] },
+  spinBackhand:{ dur:.50, hit:[.19,.27], reach:100, dmg:11, kb:360, stun:.45, hs:.08, shake:6, lunge:160, strong:true,
+               keys:[[0,{}],[.11,WIND_BACKHAND],[.19,STRIKE_BACKHAND],[.27,STRIKE_BACKHAND],[.50,{}]] },
+  weaveCounter:{ dur:.60, hit:[.22,.30], reach:92, dmg:11, kb:260, stun:.42, hs:.08, shake:5, lunge:200, evade:.20,
+               keys:[[0,{}],[.12,WIND_WEAVE],[.22,STRIKE_WEAVE],[.30,STRIKE_WEAVE],[.60,{}]] },
+
+  snapKick:  { dur:.34, hit:[.12,.19], reach:92, dmg:6, kb:150, stun:.30, hs:.05, shake:3, lunge:60,
+               keys:[[0,{}],[.06,WIND_SNAP],[.12,STRIKE_SNAP],[.19,STRIKE_SNAP],[.34,{}]] },
+  twinKick:  { dur:.84, hit:[.18,.54], win:[[.18,.26,1],[.44,.54,1.5]], reach:104, dmg:7, kb:140, stun:.32, hs:.06, shake:5, lunge:130, lt:.16, finisher:true,
+               keys:[[0,{}],[.10,TW_WIND1],[.18,TW_K1],[.26,TW_K1],[.36,TW_MID],[.44,TW_K2],[.54,TW_K2],[.84,{}]] },
+  skyRiser:  { dur:.62, hit:[.16,.26], reach:76, dmg:10, kb:120, stun:.68, hs:.08, shake:5, lunge:50, pop:540, strong:true,
+               keys:[[0,{}],[.08,WIND_SKY],[.16,STRIKE_SKY],[.26,STRIKE_SKY],[.62,{}]] },
+  flyingKnee:{ dur:.64, hit:[.12,.40], reach:76, dmg:13, kb:340, stun:.50, hs:.10, shake:7, lunge:260, lt:.06, hop:400, hopAt:.06, strong:true,
+               keys:[[0,{}],[.06,WIND_KNEE],[.14,STRIKE_KNEE],[.40,STRIKE_KNEE],[.56,FALL_KNEE],[.64,{}]] },
+  dropKick:  { dur:.76, hit:[.15,.50], reach:104, dmg:16, kb:480, stun:.60, hs:.12, shake:9, lunge:330, lt:.05, hop:520, hopAt:.06, strong:true, finisher:true,
+               keys:[[0,{}],[.06,WIND_DROP],[.15,STRIKE_DROP],[.50,STRIKE_DROP],[.64,FALL_DROP],[.76,{}]] },
+  backstepKick:{ dur:.46, hit:[.12,.28], reach:108, dmg:8, kb:300, stun:.40, hs:.07, shake:5, lunge:-170, lt:0, hop:300, hopAt:.04, evade:.22,
+               keys:[[0,{}],[.05,WIND_STEP],[.14,STRIKE_STEP],[.30,STRIKE_STEP],[.46,{}]] },
+});
+
+/* ---- ENEMY MOVESETS ----
+   Enemies reuse the body animations above, but with an extra telegraph delay (X seconds) inserted
+   before the strike so the player can read and dodge them. Everything after the wind-up keeps its
+   real timing (so hops/physics still line up). Damage is reduced and they never use multi-hit moves
+   (the player's post-hit invulnerability would swallow the extra hits anyway).                         */
+function enemyMove(base, X, dmgMul) {
+  const b = ATK[base], p = b.hopAt !== undefined ? b.hopAt : b.hit[0];
+  const f = t => t < p ? t * (p + X) / p : t + X;
+  const e = Object.assign({}, b, {
+    enemy: true, dur: b.dur + X, hit: [f(b.hit[0]), f(b.hit[1])], keys: b.keys.map(k => [f(k[0]), k[1]]),
+    dmg: Math.max(4, Math.round(b.dmg * (dmgMul || .75))), kb: b.kb * .8, lunge: b.lunge * .8, finisher: false, pop: b.pop ? b.pop * .7 : undefined
+  });
+  if (b.lt !== undefined) e.lt = f(b.lt);
+  if (b.hopAt !== undefined) e.hopAt = f(b.hopAt);
+  delete e.win;
+  return e;
+}
+Object.assign(ATK, {
+  eHook:    enemyMove('hook', .28),          eUpper:  enemyMove('uppercut', .30),
+  eLunge:   enemyMove('lungeStraight', .34), eHammer: enemyMove('doubleHammer', .20),
+  eBackhand:enemyMove('spinBackhand', .30),  eSnap:   enemyMove('snapKick', .34),
+  eWeave:   enemyMove('weaveCounter', .30),  eKnee:   enemyMove('flyingKnee', .34),
+  eRetreat: enemyMove('backstepKick', .30),  eTeep:   enemyMove('teep', .34),
+  eRound:   enemyMove('roundhouse', .26),    eSweep:  enemyMove('sweep', .28),
+  eSky:     enemyMove('skyRiser', .32),      eDrop:   enemyMove('dropKick', .30),
+});
+// per-enemy movesets: k = move, r = [min,max] distance to the player where it is allowed, w = weight, c = cooldown multiplier
+const EMOVESETS = {
+  RIN:  [ {k:'eJab',r:[0,76],w:3}, {k:'eHook',r:[0,80],w:2}, {k:'eUpper',r:[0,64],w:1.5}, {k:'eLunge',r:[34,104],w:1.6}, {k:'eHammer',r:[0,76],w:1,c:1.3} ],
+  MEI:  [ {k:'eJab',r:[0,76],w:2}, {k:'eBackhand',r:[30,92],w:2}, {k:'eSnap',r:[30,84],w:2,c:.7}, {k:'eWeave',r:[30,86],w:1.2}, {k:'eKnee',r:[44,120],w:1.5}, {k:'eRetreat',r:[20,100],w:1.2} ],
+  NOVA: [ {k:'eKick',r:[0,96],w:2}, {k:'eTeep',r:[30,94],w:2}, {k:'eRound',r:[30,92],w:2}, {k:'eSweep',r:[20,88],w:1.5}, {k:'eSky',r:[0,70],w:1}, {k:'eDrop',r:[74,140],w:1.2,c:1.3} ],
+};
+
+/* ---- 0.6: DOA triangle. strikes beat throws, throws beat holds/guards, holds (counters) beat strikes ---- */
+ATK.throwA = { dur:.55, hit:[.12,.2], reach:64, dmg:17, kb:0, stun:.3, hs:.1, shake:8, lunge:90, throw:true, strong:true,
+  keys:[[0,{}],[.07,{aF1:1.6,aF2:.3,aB1:1.4,aB2:.3,lean:.35,hx:10}],[.13,{aF1:1.2,aF2:.9,aB1:1.1,aB2:.9,lean:.55,hx:14}],[.22,{aF1:2.5,aF2:.5,aB1:2.4,aB2:.5,lean:-.3,hx:6}],[.55,{}]] };
+ATK.holdCounter = { dur:.42, hit:[9,9], reach:0, dmg:0, kb:0, stun:0, hs:0, shake:0, lunge:0,
+  keys:[[0,{}],[.06,STRIKE_PALM],[.22,STRIKE_PALM],[.42,{}]] };
+ATK.eThrow = enemyMove('throwA', .35, .8);
+for (const k in EMOVESETS) EMOVESETS[k].push({ k:'eThrow', r:[0,58], w:1.1, c:1.4 });
+// hit level (high / mid / low) and hit reaction (stagger / knockdown / low) per move
+const HL_HIGH = new Set(['jab','cross','hook','overhand','spinBackhand','elbow','roundhouse','axeKick','flurry','superPunch']);
+const HL_LOW  = new Set(['sweep','stomp']);
+const RX = { hook:'stagger', palm:'stagger', overhand:'stagger', lungeStraight:'stagger', superPunch:'stagger', roundhouse:'stagger', rearKick:'stagger',
+  spinBackhand:'stagger', doubleHammer:'knockdown', axeKick:'knockdown', sweep:'knockdown', dropKick:'knockdown', stomp:'low' };
+const EALIAS = { upper:'uppercut', lunge:'lungeStraight', snap:'snapKick', weave:'weaveCounter', knee:'flyingKnee', retreat:'backstepKick', sky:'skyRiser', drop:'dropKick', hammer:'doubleHammer', backhand:'spinBackhand', round:'roundhouse' };
+for (const k in ATK) {
+  let b = ATK[k].enemy ? k.replace(/^e(.)/, (m, c) => c.toLowerCase()) : k; b = EALIAS[b] || b;
+  ATK[k].hl = HL_LOW.has(b) ? 'low' : HL_HIGH.has(b) ? 'high' : 'mid'; ATK[k].rx = RX[b];
+}
+
+/* ---- 0.5: faster, punchier moves + launchers for juggling ---- */
+ATK.hook.pop = 400; ATK.uppercut.pop = 480;
+const SPD_P = 1.8, SPD_E = 1.3;
+function speedUp(a, s) {
+  a.dur /= s; a.hit = [a.hit[0] / s, a.hit[1] / s + .025];
+  if (a.win) a.win = a.win.map(w => [w[0] / s, w[1] / s + .02, w[2]]);
+  a.keys = a.keys.map(k => [k[0] / s, k[1]]);
+  for (const f of ['lt', 'hopAt', 'evade']) if (a[f] !== undefined) a[f] /= s;
+  if (a.hop) { a.hop *= s; a.g = 1600 * s * s; }
+  a.lunge *= 1.2; a.kb *= 1.25; a.hs *= 1.5; a.shake *= 1.5;
+}
+for (const k in ATK) speedUp(ATK[k], ATK[k].enemy ? SPD_E : SPD_P);
+
+// static poses
+const POSE_HURT   = mk({ lean:-.30, head:.35, hx:-8, aF1:-.4, aF2:.6, aB1:-.9, aB2:.5, lF1:.25, lF2:.55, lB1:-.5, lB2:.5 });
+const POSE_JUMP   = mk({ lean:.05, head:0, aF1:1.8, aF2:.6, aB1:1.4, aB2:.8, lF1:.9, lF2:1.4, lB1:-.2, lB2:1.2 });
+const POSE_AIRKICK= mk({ lean:-.5, head:.1, aF1:.3, aF2:.9, aB1:-1.0, aB2:.3, lF1:1.45, lF2:.04, lB1:.6, lB2:1.7 });
+const POSE_HIT_HIGH = mk({ lean:-.55, head:.7, hx:-10, aF1:-.6, aF2:.4, aB1:-1.1, aB2:.4, lF1:.3, lF2:.5, lB1:-.55, lB2:.4 });   // head snaps back
+const POSE_HIT_MID  = mk({ lean:.78, head:.35, hx:-4, aF1:.9, aF2:2.2, aB1:.9, aB2:2.3, lF1:.7, lF2:1.1, lB1:-.2, lB2:.9 });      // doubled over
+const POSE_HIT_LOW  = mk({ lean:.3, head:.2, hx:-6, aF1:.3, aF2:.9, aB1:-.5, aB2:.7, lF1:1.0, lF2:1.9, lB1:.6, lB2:1.8 });         // knees buckle
+const POSE_AIRHURT  = mk({ lean:-.9, head:.5, hx:-6, aF1:-.8, aF2:.5, aB1:-1.4, aB2:.3, lF1:1.2, lF2:.6, lB1:.9, lB2:.8 });        // juggled
+const POSE_HOLD     = mk({ lean:.05, head:-.05, hx:-2, aF1:2.1, aF2:.4, aB1:1.6, aB2:.5, lF1:.4, lF2:.5, lB1:-.3, lB2:.3 });
+const POSE_HOLDLOW  = mk({ lean:.5, head:.1, hx:2, aF1:.4, aF2:.5, aB1:.2, aB2:.5, lF1:1.0, lF2:1.8, lB1:.5, lB2:1.6 });
+function hurtPose(c) {
+  if (c.z > 2 || c.vz > 0) return POSE_AIRHURT;
+  switch (c.rx) {
+    case 'high': return POSE_HIT_HIGH;
+    case 'low': return POSE_HIT_LOW;
+    case 'stagger': { const ph = c.stateT * 17;
+      return mk({ lean:-.22, head:.32, hx:-6, aF1:-.5, aF2:.7, aB1:-1.3, aB2:.4, lF1:.55 * Math.sin(ph), lF2:.3 + .8 * Math.max(0, Math.cos(ph)),
+                  lB1:.55 * Math.sin(ph + Math.PI), lB2:.3 + .8 * Math.max(0, -Math.cos(ph)) }); }
+    default: return POSE_HIT_MID;
+  }
+}
+const POSE_GUARD  = mk({ bFront:1, lean:.18, head:-.12, hx:-4, aF1:1.55, aF2:2.35, aB1:1.35, aB2:2.5, lF1:.45, lF2:.55, lB1:-.34, lB2:.35 });
+const POSE_CROUCH = mk({ lean:.55, head:.25, hx:4, aF1:.5, aF2:1.2, aB1:.2, aB2:1.0, lF1:1.2, lF2:2.1, lB1:.85, lB2:2.2 });
+const POSE_VICTORY = mk({ lean:-.08, head:-.12, hx:4, aF1:1.85, aF2:.55, aB1:-.55, aB2:.7, lF1:.08, lF2:.12, lB1:-.16, lB2:.18, bFront:0 });
+
+function sampleKeys(keys, t) {
+  if (t <= keys[0][0]) return mk(keys[0][1]);
+  for (let i = 1; i < keys.length; i++) {
+    if (t <= keys[i][0]) {
+      const a = keys[i-1], b = keys[i];
+      return lerpPose(mk(a[1]), mk(b[1]), ease((t - a[0]) / (b[0] - a[0])));
+    }
+  }
+  return mk(keys[keys.length-1][1]);
+}
+function walkPose(ph) {
+  // two legs half a cycle apart; knee flexes while the leg swings forward
+  const leg = p => ({ h: .40 * Math.sin(p), k: .14 + .72 * Math.max(0, Math.cos(p)) * (.55 + .45 * Math.cos(p)) });
+  const f = leg(ph), b = leg(ph + Math.PI);
+  return mk({ lean:.2, head:-.08,
+    lF1:f.h, lF2:f.k, lB1:b.h, lB2:b.k,
+    aF1:.75 - .35*Math.sin(ph), aF2:1.6, aB1:.45 + .3*Math.sin(ph), aB2:1.9 });
+}
+
+/* Forward kinematics: pose -> world joint positions.
+   Pelvis is the root; afterwards the whole figure is shifted so the lowest
+   boot sits exactly on the ground (minus jump height z). */
+function solveFK(c) {
+  if (c.st) use(c);
+  const S = c.S, f = c.face, p = c.pose;
+  const dir = a => ({ x: Math.sin(a) * f, y: Math.cos(a) });          // limb direction from angle
+  const pel = { x: p.hx * f * S, y: 0 };
+  const neck = { x: pel.x + Math.sin(p.lean) * f * D.torso * S, y: -Math.cos(p.lean) * D.torso * S };
+  const ha = p.lean + p.head;
+  const head = { x: neck.x + Math.sin(ha) * f * D.headDist * S, y: neck.y - Math.cos(ha) * D.headDist * S };
+  const arm = (a1, a2) => {
+    const d1 = dir(a1), e = { x: neck.x + d1.x * D.uarm * S, y: neck.y + d1.y * D.uarm * S };
+    const d2 = dir(a1 + a2);
+    return [e, { x: e.x + d2.x * D.farm * S, y: e.y + d2.y * D.farm * S }];
+  };
+  const leg = (l1, l2) => {
+    const d1 = dir(l1), k = { x: pel.x + d1.x * D.thigh * S, y: d1.y * D.thigh * S };
+    const d2 = dir(l1 - l2);
+    return [k, { x: k.x + d2.x * D.shin * S, y: k.y + d2.y * D.shin * S }];
+  };
+  const [elF, haF] = arm(p.aF1, p.aF2), [elB, haB] = arm(p.aB1, p.aB2);
+  const [knF, anF] = leg(p.lF1, p.lF2), [knB, anB] = leg(p.lB1, p.lB2);
+  const low = Math.max(anF.y, anB.y) + D.foot * S;
+  const ox = c.x, oy = c.y - c.z - low;
+  const J = { pelvis:pel, neck, head, elF, haF, elB, haB, knF, anF, knB, anB };
+  for (const k in J) { J[k] = { x: J[k].x + ox, y: J[k].y + oy }; }
+  J.toeF = toeFK(J.knF, J.anF, f); J.toeB = toeFK(J.knB, J.anB, f);
+  return J;
+}
+function toeFK(kn, an, f) {                // toe direction = shin direction rotated 90deg toward facing
+  const dx = an.x - kn.x, dy = an.y - kn.y, L = Math.hypot(dx, dy) || 1;
+  return { x: f * dy / L, y: -f * dx / L };
+}
+
+/* ------------------------------------------------------------- 4. ragdoll */
+// point order inside a ragdoll
+const RP = { pelvis:0, neck:1, head:2, elF:3, haF:4, elB:5, haB:6, knF:7, anF:8, knB:9, anB:10 };
+const R_RADIUS = [8, 8, 13, 4, 5, 4, 5, 5, 5, 5, 5];          // collision radius per point
+const R_VEL    = [1, 1, 1.25, .9, .75, .9, .75, .8, .5, .8, .5];  // how strongly each point gets the launch
+const RH = 1 / 120;                                         // fixed ragdoll sub-step
+
+function makeRagdoll(c, dir, power, up) {
+  const J = c.joints, S = c.S;
+  const names = ['pelvis','neck','head','elF','haF','elB','haB','knF','anF','knB','anB'];
+  const pts = names.map((n, i) => {
+    const p = J[n];
+    const vx = (c.vx + dir * power) * R_VEL[i] + rnd(-6, 6);
+    const vy = -up * (i === 2 ? 1.1 : i >= 7 ? .75 : 1) + rnd(-6, 6);
+    return { x: p.x, y: p.y, px: p.x - vx * RH, py: p.y - vy * RH, r: R_RADIUS[i] * S };
+  });
+  // spin: push head one way and feet the other so it tumbles
+  pts[RP.head].px -= dir * .8;                      // small head whip only, no tumbling spin
+  const rest = (a, b) => Math.hypot(pts[a].x - pts[b].x, pts[a].y - pts[b].y);
+  const L = { torso: D.torso * S, head: D.headDist * S, ua: D.uarm * S, fa: D.farm * S, th: D.thigh * S, sh: D.shin * S };
+  return { pts, S, face: c.face, floor: c.y, acc: 0, t: 0, L,
+    sticks: [
+      [1,0,L.torso],[2,1,L.head],[3,1,L.ua],[4,3,L.fa],[5,1,L.ua],[6,5,L.fa],
+      [7,0,L.th],[8,7,L.sh],[9,0,L.th],[10,9,L.sh] ],
+    mins: [                      // joint-limit style minimum distances (stops limbs folding through the body)
+      [2,0,L.torso + L.head * .55],[8,0,(L.th + L.sh) * .28],[10,0,(L.th + L.sh) * .28],
+      [4,1,L.ua * .35],[6,1,L.ua * .35],[8,10,7 * S],[7,9,8 * S],[4,6,6 * S],
+      [1,7,Math.sqrt(L.torso * L.torso + L.th * L.th - 2 * L.torso * L.th * .574)],[1,9,Math.sqrt(L.torso * L.torso + L.th * L.th - 2 * L.torso * L.th * .574)] ] };   // hip flexion limit (~125deg)
+}
+
+function stepRagdoll(r, h) {
+  const pts = r.pts, G = 2000;
+  const imp = new Array(pts.length);
+  { // damp motion RELATIVE to the centre of mass: kills endless spinning/flailing but keeps the fall
+    let cx = 0, cy = 0; for (const p of pts) { cx += p.x - p.px; cy += p.y - p.py; } cx /= pts.length; cy /= pts.length;
+    const kd = Math.exp(-(r.t < .25 ? 1.5 : 6) * h);
+    for (const p of pts) { const vx = p.x - p.px, vy = p.y - p.py; p.px = p.x - (cx + (vx - cx) * kd); p.py = p.y - (cy + (vy - cy) * kd); }
+  }
+  for (let i = 0; i < pts.length; i++) {            // verlet integrate
+    const p = pts[i];
+    let vx = (p.x - p.px) * .999, vy = (p.y - p.py) * .999;
+    const sp = Math.hypot(vx, vy); if (sp > 26) { vx *= 26 / sp; vy *= 26 / sp; }
+    p.px = p.x; p.py = p.y;
+    p.x += vx; p.y += vy + G * h * h;
+    imp[i] = p.y - p.py;                            // vertical speed (px/step) before collisions
+  }
+  const fl = r.floor;
+  for (let it = 0; it < 8; it++) {
+    for (const [a, b, len] of r.sticks) {           // rigid bones
+      const A = pts[a], B = pts[b]; let dx = B.x - A.x, dy = B.y - A.y;
+      const d = Math.hypot(dx, dy) || .0001, k = (d - len) / d * .5; dx *= k; dy *= k;
+      A.x += dx; A.y += dy; B.x -= dx; B.y -= dy;
+    }
+    for (const [a, b, len] of r.mins) {             // minimum distances
+      const A = pts[a], B = pts[b]; let dx = B.x - A.x, dy = B.y - A.y;
+      const d = Math.hypot(dx, dy) || .0001;
+      if (d < len) { const k = (d - len) / d * .5; dx *= k; dy *= k; A.x += dx; A.y += dy; B.x -= dx; B.y -= dy; }
+    }
+    // knees only bend forward, elbows only bend backward (relative to torso facing)
+    const P = pts[0], N = pts[1];
+    let tx = N.x - P.x, ty = N.y - P.y; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+    const fx = -ty * r.face, fy = tx * r.face;
+    bend(pts[0], pts[7], pts[8], fx, fy, 1); bend(pts[0], pts[9], pts[10], fx, fy, 1);
+    bend(pts[1], pts[3], pts[4], fx, fy, -1); bend(pts[1], pts[5], pts[6], fx, fy, -1);
+    for (const k of [7, 9]) { const K = pts[k], lim = -.42 * r.L.th, o = (K.x - P.x) * fx + (K.y - P.y) * fy;   // hips can't kick backwards past ~25deg
+      if (o < lim) { const d = lim - o; K.x += fx * d * .6; K.y += fy * d * .6; P.x -= fx * d * .2; P.y -= fy * d * .2; } }
+    { const H = pts[2], hl = r.L.head * .8, ho = (H.x - N.x) * fx + (H.y - N.y) * fy;                          // neck can't over-bend
+      if (ho > hl) { H.x -= fx * (ho - hl) * .5; H.y -= fy * (ho - hl) * .5; } else if (ho < -hl) { H.x += fx * (-hl - ho) * .5; H.y += fy * (-hl - ho) * .5; } }
+    for (const p of pts) {                          // floor + walls
+      if (p.y > fl - p.r) p.y = fl - p.r;
+      if (p.x < 20) p.x = 20; else if (p.x > WORLD_W - 20) p.x = WORLD_W - 20;
+    }
+  }
+  for (let i = 0; i < pts.length; i++) {            // bounce + friction after solving
+    const p = pts[i];
+    if (p.y >= fl - p.r - .01) {
+      if (imp[i] > 1.2) {
+        if (imp[i] / h > 520 && (i <= 2) && r.dustCd <= 0) { r.dustCd = .12; dust(p.x, fl, Math.min(1, imp[i] / h / 1200)); }
+        p.py = p.y + imp[i] * .22;                   // restitution
+      } else p.py = p.y;
+      p.px = p.x - (p.x - p.px) * .8;               // ground friction
+    }
+  }
+}
+function bend(root, knee, end, fx, fy, sign) {
+  const mx = (root.x + end.x) / 2, my = (root.y + end.y) / 2;
+  const off = ((knee.x - mx) * fx + (knee.y - my) * fy) * sign;
+  if (off < -1.5) {
+    const k = (-off - 1.5) * .35 * sign;
+    knee.x += fx * k; knee.y += fy * k; end.x -= fx * k * .5; end.y -= fy * k * .5;
+  }
+}
+function ragJoints(r) {
+  const p = r.pts;
+  const J = { pelvis:p[0], neck:p[1], head:p[2], elF:p[3], haF:p[4], elB:p[5], haB:p[6], knF:p[7], anF:p[8], knB:p[9], anB:p[10] };
+  // toes: perpendicular to shin, on the side facing the torso front
+  let tx = p[1].x - p[0].x, ty = p[1].y - p[0].y; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+  const fx = -ty * r.face, fy = tx * r.face;
+  const toe = (k, a) => {
+    const dx = a.x - k.x, dy = a.y - k.y, L = Math.hypot(dx, dy) || 1;
+    let x = dy / L, y = -dx / L; if (x * fx + y * fy < 0) { x = -x; y = -y; }
+    return { x, y };
+  };
+  J.toeF = toe(p[7], p[8]); J.toeB = toe(p[9], p[10]);
+  return J;
+}
+
+/* ----------------------------------------------------------------- 5. draw */
+/* --- generic path helpers --- */
+function smoothClosed(c, pts) {                 // smooth closed curve through edge mid-points
+  const n = pts.length;
+  c.beginPath();
+  c.moveTo((pts[n-1].x + pts[0].x) / 2, (pts[n-1].y + pts[0].y) / 2);
+  for (let i = 0; i < n; i++) {
+    const p = pts[i], q = pts[(i + 1) % n];
+    c.quadraticCurveTo(p.x, p.y, (p.x + q.x) / 2, (p.y + q.y) / 2);
+  }
+  c.closePath();
+}
+function sg(x0, y0, x1, y1, col, hi, lo) {
+  const k = Y.shade; if (k <= 0.01) return col;
+  const g = ctx.createLinearGradient(x0, y0, x1, y1);
+  g.addColorStop(0, mix(col, Math.min(.6, (hi == null ? .25 : hi) * k)));
+  g.addColorStop(.5, col);
+  g.addColorStop(1, mix(col, -Math.min(.6, (lo == null ? .3 : lo) * k)));
+  return g;
+}
+/* tapered, slightly bulging limb capsule from A to B.  Returns nothing; it
+   fills (with a cross-limb shading gradient) and outlines in one go. */
+function limb(c, A, B, ra, rb, col, o) {
+  o = o || {};
+  const dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy) || 1;
+  const ux = dx / L, uy = dy / L; let nx = -uy, ny = ux;
+  const th = Math.atan2(dy, dx), bulge = o.bulge || 1.08;
+  const cc = 2 * ((ra + rb) / 2) * bulge - (ra + rb) / 2;       // control offset for bulge
+  const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2;
+  c.beginPath();
+  c.moveTo(A.x + nx * ra, A.y + ny * ra);
+  c.quadraticCurveTo(mx + nx * cc, my + ny * cc, B.x + nx * rb, B.y + ny * rb);
+  if (o.flatB) c.lineTo(B.x - nx * rb, B.y - ny * rb); else c.arc(B.x, B.y, rb, th + Math.PI / 2, th - Math.PI / 2, true);
+  c.quadraticCurveTo(mx - nx * cc, my - ny * cc, A.x - nx * ra, A.y - ny * ra);
+  if (o.flatA) c.lineTo(A.x + nx * ra, A.y + ny * ra); else c.arc(A.x, A.y, ra, th - Math.PI / 2, th + Math.PI / 2, true);
+  c.closePath();
+  if (nx * .35 + ny * -.9 < 0) { nx = -nx; ny = -ny; }          // light from upper-front
+  const r = Math.max(ra, rb);
+  const g = c.createLinearGradient(mx + nx * r, my + ny * r, mx - nx * r, my - ny * r);
+  g.addColorStop(0, mix(col, .28)); g.addColorStop(.45, col); g.addColorStop(1, mix(col, -.32));
+  c.fillStyle = g; c.fill();
+  if (!o.noLine) c.stroke();
+}
+const lp = (a, b, t) => ({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t) });
+
+/* ---- soft-body secondary motion ("jiggle") -------------------------------
+   Every soft part is a damped spring that chases an anchor on the skeleton.
+   Damping acts on velocity RELATIVE to the anchor, so only acceleration (starts,
+   stops, jumps, landings, hits, ragdoll tumbles) excites it. A low damping ratio
+   gives the overshoot / wobble; maxD keeps it from getting absurd.            */
+const SPRING_G = 900;
+function mkSpring() { return { x: 0, y: 0, vx: 0, vy: 0, ax: 0, ay: 0, pax: 0, pay: 0, init: false }; }
+function stepSpring(s, ax, ay, dt, k, zeta, maxD) {
+  if (!s.init) { s.x = s.pax = ax; s.y = s.pay = ay; s.vx = s.vy = 0; s.init = true; }
+  const ay0 = ay, il = dt > 1e-5 ? 1 / dt : 0;
+  const avx = clamp((ax - s.pax) * il, -2500, 2500), avy = clamp((ay0 - s.pay) * il, -2500, 2500);
+  s.pax = ax; s.pay = ay0; s.ax = ax;
+  const w = Math.sqrt(k), d = 2 * zeta * w;
+  ay += SPRING_G / k;                    // gravity acts on the soft part: it sags at rest, floats in free-fall
+  s.ay = ay;
+  const n = Math.max(1, Math.ceil(dt * 240)), h = dt / n;
+  for (let i = 0; i < n; i++) {
+    s.vx += (k * (ax - s.x) - d * (s.vx - avx)) * h;
+    s.vy += (k * (ay - s.y) - d * (s.vy - avy)) * h;
+    s.x += s.vx * h; s.y += s.vy * h;
+  }
+  const ox = s.x - ax, oy = s.y - ay, m = Math.hypot(ox, oy);
+  if (m > maxD) {                       // soft stop: clamp position, drop only the outward part of the relative velocity
+    const ux = ox / m, uy = oy / m;
+    s.x = ax + ux * maxD; s.y = ay + uy * maxD;
+    let rx = s.vx - avx, ry = s.vy - avy; const dot = rx * ux + ry * uy;
+    if (dot > 0) { rx -= ux * dot * 1.3; ry -= uy * dot * 1.3; }
+    s.vx = avx + rx; s.vy = avy + ry;
+  }
+}
+const sOff = (s, g) => ({ x: (s.x - s.ax) * g, y: (s.y - s.ay) * g });
+function makeJig() {
+  return { bust: mkSpring(), belly: mkSpring(), hip: mkSpring(), hemF: mkSpring(), hemB: mkSpring(), lock: mkSpring() };
+}
+function resetJig(c) { c.jig = makeJig(); c.hair.init = false; c.hair2.init = false; if (c.sash) c.sash.init = false; }
+function jigKick(c, vx, vy, k) { k = k || 1; for (const key in c.jig) { const s = c.jig[key]; s.vx += vx * k; s.vy += vy * k; }
+  kickChain(c.hair, vx * k, vy * k); kickChain(c.hair2, vx * k, vy * k); if (c.sash) kickChain(c.sash, vx * k, vy * k); }
+function torsoFrame(J, f, S) {
+  let tx = J.neck.x - J.pelvis.x, ty = J.neck.y - J.pelvis.y; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+  const front = { x: -ty * f, y: tx * f };
+  return { front, P: (t, s) => ({ x: J.pelvis.x + (J.neck.x - J.pelvis.x) * t + front.x * s * S, y: J.pelvis.y + (J.neck.y - J.pelvis.y) * t + front.y * s * S }) };
+}
+const headAngleOf = J => Math.atan2(J.head.x - J.neck.x, -(J.head.y - J.neck.y));
+function updateJig(c, dt) {
+  if (dt <= 0) return; use(c);
+  const J = c.joints, S = c.S, jg = c.jig, F = torsoFrame(J, c.face, S), hf = Y.bottom === 'skirt' ? .5 : B.hemFrac;
+  let a = F.P(B.bustT, B.bustF); stepSpring(jg.bust, a.x, a.y, dt, 330, .13, 8 * S);
+  a = F.P(B.waistT, B.waistF);   stepSpring(jg.belly, a.x, a.y, dt, 270, .20, 5 * S);
+  a = F.P(0, -B.hipB * .75);     stepSpring(jg.hip, a.x, a.y, dt, 240, .17, 7 * S);
+  a = lp(J.pelvis, J.knF, hf);   stepSpring(jg.hemF, a.x, a.y, dt, 200, .16, 10 * S);
+  a = lp(J.pelvis, J.knB, hf);   stepSpring(jg.hemB, a.x, a.y, dt, 200, .16, 10 * S);
+  a = ponyLocalToWorld(c, headAngleOf(J), -4, 12); stepSpring(jg.lock, a.x, a.y, dt, 150, .12, 11 * S);
+  updateHair(c, dt); updateSash(c, dt);
+}
+function lockOffset(c, ang) {
+  const s = c.jig.lock, k = 1.3 / (c.S * Y.head), ox = (s.x - s.ax) * k, oy = (s.y - s.ay) * k, ca = Math.cos(ang), sa = Math.sin(ang);
+  return { x: (ox * ca + oy * sa) * c.face, y: -ox * sa + oy * ca };
+}
+
+const PONY_N = 8, SASH_N = 6;
+function makeChain(n) { const a = []; for (let i = 0; i < n; i++) a.push({ x: 0, y: 0, px: 0, py: 0 }); return { pts: a, init: false }; }
+function kickChain(ch, vx, vy) { const n = ch.pts.length; for (let i = 1; i < n; i++) { const p = ch.pts[i], w = i / n; p.px -= vx / 60 * w * .6; p.py -= vy / 60 * w * .6; } }
+function stepChain(ch, root, dt, o) {
+  const h = ch.pts, n = h.length, fr = dt * 60, damp = Math.pow(o.damp, fr);
+  if (!ch.init) { for (let i = 0; i < n; i++) { const t = o.rest(i); h[i].x = h[i].px = t.x; h[i].y = h[i].py = t.y; } ch.init = true; }
+  h[0].x = root.x; h[0].y = root.y; h[0].px = root.x; h[0].py = root.y;
+  const lim = 60 * o.S;
+  for (let i = 1; i < n; i++) { const p = h[i];
+    const vx = clamp((p.x - p.px) * damp, -lim, lim), vy = clamp((p.y - p.py) * damp, -lim, lim);
+    p.px = p.x; p.py = p.y; p.x += vx; p.y += vy + o.grav * fr * fr;
+    const tg = o.rest(i), k = o.kRest * (1 - i / n) * fr; p.x += (tg.x - p.x) * k; p.y += (tg.y - p.y) * k; }
+  for (let it = 0; it < 4; it++) for (let i = 1; i < n; i++) {
+    const a = h[i-1], bq = h[i]; let dx = bq.x - a.x, dy = bq.y - a.y; const d = Math.hypot(dx, dy) || .001, k = (d - o.seg) / d;
+    if (i === 1) { bq.x -= dx * k; bq.y -= dy * k; } else { a.x += dx * k * .5; a.y += dy * k * .5; bq.x -= dx * k * .5; bq.y -= dy * k * .5; } }
+}
+function ponyLocalToWorld(c, ang, lx, ly) {
+  const S = c.S * c.st.Y.head, J = c.joints, ca = Math.cos(ang), sa = Math.sin(ang);
+  const x = c.face * lx * S, y = ly * S;
+  return { x: J.head.x + x * ca - y * sa, y: J.head.y + x * sa + y * ca };
+}
+const isLongHair = h => ['long', 'ayane', 'kasumi', 'tina', 'helena', 'christie'].includes(h);
+const isTwinHair = h => ['twin', 'honoka', 'marie'].includes(h);
+const isPonyHair = h => ['pony', 'kasumi', 'tina'].includes(h);
+function updateHair(c, dt) {
+  if (Y.hair === 'fluffy' || Y.hair === 'bun' || Y.hair === 'bob') return;
+  const S = c.S * Y.head, ang = headAngleOf(c.joints);
+  const run = (ch, x, y, sx, sy, seg, grav) => stepChain(ch, ponyLocalToWorld(c, ang, x, y), dt, { S, seg: seg * S, grav: grav * S, damp: .945, kRest: .07, rest: i => ponyLocalToWorld(c, ang, x - i * sx - Math.sin(i / 7 * Math.PI) * 9 + (i > 5 ? (i - 5) * 3 : 0), y + i * sy - (i < 3 ? (3 - i) * i * 1.2 : 4)) });
+  if (Y.hair === 'ayane') { run(c.hair, -11, -12, 2.2, 9.5, 10, .5); run(c.hair2, 8, -14, 5.2, 7.5, 9, .45); }
+  else if (Y.hair === 'honoka' || Y.hair === 'marie' || Y.hair === 'twin') { run(c.hair, -12, -13, 3.6, 8, 9, .55); run(c.hair2, 7, -17, 6.2, 6, 8.6, .45); }
+  else if (Y.hair === 'kasumi' || Y.hair === 'tina') run(c.hair, -12.5, -15, 3.8, 8.8, 10, .55);
+  else if (Y.hair === 'helena') run(c.hair, -10, -7, 2.1, 9.6, 10, .5);
+  else if (Y.hair === 'christie') run(c.hair, -9, -8, 2.4, 9.8, 10, .5);
+  else if (Y.hair === 'long') run(c.hair, -9, -8, 2.3, 9, 10, .5);
+  else if (Y.hair === 'low') run(c.hair, -13, 4, 2.2, 8.4, 9, .6);
+  else run(c.hair, -12.5, -15, 3.8, 7.4, 10, .55);
+}
+function updateSash(c, dt) {
+  if (!c.sash) return;
+  const S = c.S, F = torsoFrame(c.joints, c.face, S), root = Y.sash === 'neck' ? F.P(1.0, -4.5) : F.P(B.beltT, -B.hipB * .7);
+  stepChain(c.sash, root, dt, { S, seg: 5.4 * S, grav: .55 * S, damp: .95, kRest: .05,
+    rest: i => ({ x: root.x - F.front.x * i * 5 * S, y: root.y - F.front.y * i * 5 * S + i * 2.6 * S }) });
+}
+/* ---------- renderer ---------- */
+const ink = col => FIN.dark || mix(col, FIN.soft || -.58);
+function trace(pts) { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); }
+/* paint the current path: outline underneath, flat fill, optional clipped details */
+function paint(path, col, lw, inner, line) {
+  path(); ctx.strokeStyle = line || ink(col); ctx.lineWidth = lw * 2 * FIN.line + .01; ctx.stroke(); ctx.fillStyle = col; ctx.fill();
+  ctx.save(); path(); ctx.clip(); if (inner) inner();
+  const g = ctx.createLinearGradient(ctx.gx - 14 * ctx.gs * ctx.face, 0, ctx.gx + 14 * ctx.gs * ctx.face, 0); g.addColorStop(0, 'rgba(60,10,70,.16)'); g.addColorStop(.55, 'rgba(60,10,70,0)'); g.addColorStop(1, 'rgba(255,240,225,.2)'); ctx.globalAlpha *= Math.min(1, FIN.grad); for (let i = 0; i < Math.ceil(FIN.grad); i++) { path(); ctx.fillStyle = g; ctx.fill(); } ctx.restore();
+}
+/* one continuous limb through root-joint-end; prof = [t(0..2), frontWidth, backWidth] */
+function tube(A, J, E, prof, t0, t1, grow) {
+  const S = ctx.S, r = .22;
+  const a = lp(J, A, r), e = lp(J, E, r);
+  const at = t => { if (t < 1 - r) return lp(A, J, t); if (t > 1 + r) return lp(J, E, t - 1);
+    const u = (t - (1 - r)) / (2 * r); return lp(lp(a, J, u), lp(J, e, u), u); };
+  const wid = t => { let i = 0; while (i < prof.length - 2 && t > prof[i+1][0]) i++; const p = prof[i], q = prof[i+1], u = ease(clamp((t - p[0]) / (q[0] - p[0]), 0, 1));
+    return [lerp(p[1], q[1], u) + grow, lerp(p[2], q[2], u) + grow]; };
+  const L = [], R = [], N = 30;
+  for (let i = 0; i <= N; i++) { const t = lerp(t0, t1, i / N), p = at(t), m = at(Math.max(0, t - .03)), n = at(Math.min(2, t + .03));
+    let dx = n.x - m.x, dy = n.y - m.y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d; const w0 = wid(t), mul = prof === ARM ? Y.al : (prof === LEG || prof === PANT) ? Y.wl : 1, w = [(w0[0] - grow) * mul + grow, (w0[1] - grow) * mul + grow], f = ctx.face;
+    const nx = dy * f, ny = -dx * f; L.push({ x: p.x + nx * w[0] * S, y: p.y + ny * w[0] * S }); R.push({ x: p.x - nx * w[1] * S, y: p.y - ny * w[1] * S }); }
+  return { L, R, path: () => { trace(L.concat(R.slice().reverse())); if (t0 === 0) { const m = lp(L[0], R[0], .5), k = lp(A, J, -.13);
+    ctx.moveTo(L[0].x, L[0].y); const c1 = { x: L[0].x + k.x - A.x, y: L[0].y + k.y - A.y }, c2 = { x: R[0].x + k.x - A.x, y: R[0].y + k.y - A.y };
+    if ((L[0].x - m.x) * (J.y - A.y) * ctx.face - (L[0].y - m.y) * (J.x - A.x) * ctx.face > 0) { ctx.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, R[0].x, R[0].y); ctx.closePath(); }
+    else { ctx.moveTo(R[0].x, R[0].y); ctx.bezierCurveTo(c2.x, c2.y, c1.x, c1.y, L[0].x, L[0].y); ctx.closePath(); } } } };
+}
+function drawTube(A, J, E, prof, col, o) {
+  o = o || {}; const S = ctx.S, t0 = o.t0 || 0, t1 = o.t1 == null ? 2 : o.t1, g = o.grow || 0;
+  const T_ = tube(A, J, E, prof, t0, t1, g), back = T_.R;
+  paint(() => { T_.path(); }, col, Y.lw * S, () => {
+    const mid = T_.L.map((p, i) => lp(p, back[i], .62));
+    trace(mid.concat(back.slice().reverse())); ctx.fillStyle = mix(col, -.13); ctx.fill();
+    if (o.gloss) { ctx.strokeStyle = mix(col, .38); ctx.lineWidth = 1.2 * S; ctx.beginPath();
+      T_.L.forEach((p, i) => { const q = lp(p, back[i], .2); if (i > 3 && i < 27) i === 4 ? ctx.moveTo(q.x, q.y) : ctx.lineTo(q.x, q.y); }); ctx.stroke(); }
+  });
+  if (o.band) { const n = o.bandEnd ? T_.L.length - 2 : 1; ctx.strokeStyle = o.band; ctx.lineWidth = 2 * S; ctx.beginPath(); ctx.moveTo(T_.L[n].x, T_.L[n].y); ctx.lineTo(back[n].x, back[n].y); ctx.stroke(); }
+}
+const LEG = [[0,8.2,9.6],[.25,8.6,9],[.65,6.3,6.4],[.95,4,4.2],[1.05,4.4,4],[1.3,4.3,7],[1.62,3.4,4.7],[1.9,2.3,2.5],[2,2.5,2.7]];
+const PANT = [[0,9,10.6],[.4,8.2,8.2],[.95,5.8,5.8],[1.3,5.6,7.2],[1.7,5,5.6],[2,4.8,5]];
+const ARM = [[0,4.2,4.2],[.3,4.4,4.2],[.9,3,3],[1.15,3.8,3.9],[1.5,3.3,3.3],[2,2.2,2.2]];
+
+function hairShape(ch, S, w0, col, col2) {
+  const h = ch.pts, n = h.length, L = [], R = [];
+  for (let i = 0; i < n; i++) { const a = h[Math.max(0, i - 1)], q = h[Math.min(n - 1, i + 1)]; let dx = q.x - a.x, dy = q.y - a.y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
+    const t = i / (n - 1), w = w0 * S * (t < .35 ? .5 + t * 1.43 : 1 - (t - .35) * 1.25);
+    L.push({ x: h[i].x - dy * w, y: h[i].y + dx * w }); R.push({ x: h[i].x + dy * w, y: h[i].y - dx * w }); }
+  const e = h[n-1], p = h[n-2], tip = k => ({ x: e.x + (e.x - p.x) * k, y: e.y + (e.y - p.y) * k });
+  const path = () => { ctx.beginPath(); ctx.moveTo(L[0].x, L[0].y);
+    for (let i = 1; i < n - 1; i++) { const m = lp(L[i], L[i+1], .5); ctx.quadraticCurveTo(L[i].x, L[i].y, m.x, m.y); }
+    const t1 = tip(1.5), t2 = tip(.7); ctx.quadraticCurveTo(L[n-1].x, L[n-1].y, t1.x, t1.y); ctx.lineTo(e.x, e.y); ctx.lineTo(lp(R[n-1], t2, .8).x, lp(R[n-1], t2, .8).y); ctx.lineTo(R[n-1].x, R[n-1].y);
+    for (let i = n - 2; i > 0; i--) { const m = lp(R[i], R[i-1], .5); ctx.quadraticCurveTo(R[i].x, R[i].y, m.x, m.y); }
+    ctx.lineTo(R[0].x, R[0].y); ctx.closePath(); };
+  const g = ctx.createLinearGradient(h[0].x, h[0].y, e.x, e.y); g.addColorStop(0, col); g.addColorStop(.55, col); g.addColorStop(1, mix(col2, -.08));
+  path(); ctx.strokeStyle = ink(col); ctx.lineWidth = Y.lw * S * 2 * FIN.line + .01; ctx.stroke(); ctx.fillStyle = g; ctx.fill();
+  ctx.save(); path(); ctx.clip();
+  for (const [k, c_, w] of [[.78, mix(col, -.25), 3.4], [.3, col2, 1.7], [.52, mix(col, -.3), .8]]) { ctx.strokeStyle = c_; ctx.lineWidth = w * S; ctx.beginPath();
+    for (let i = 1; i < n; i++) { const q = lp(L[i], R[i], k); i === 1 ? ctx.moveTo(q.x, q.y) : ctx.lineTo(q.x, q.y); } ctx.stroke(); }
+  ctx.restore();
+}
+
+function drawHand(el, ha, o, front) {
+  const S = ctx.S, a = Math.atan2(ha.y - el.y, ha.x - el.x), col = (Y.glove === 'fingerless' || Y.glove === 'long') ? o.glove : o.skin;
+  ctx.save(); ctx.translate(ha.x, ha.y); ctx.rotate(a); ctx.scale(S, S * ctx.face);
+  const fist = () => { ctx.beginPath(); ctx.moveTo(-1.5, -2.7); ctx.quadraticCurveTo(2, -4.6, 5.6, -3.4); ctx.quadraticCurveTo(7.8, -1.6, 7.2, 1.4); ctx.quadraticCurveTo(6.4, 3.8, 3, 3.8); ctx.quadraticCurveTo(0, 3.8, -1.5, 2.4); ctx.closePath(); };
+  paint(fist, col, Y.lw, () => { ctx.fillStyle = o.skin; ctx.fillRect(4.4, -6, 6, 12); ctx.strokeStyle = ink(o.skin); ctx.lineWidth = .45;
+    for (const y of [-1.4, .6, 2.4]) { ctx.beginPath(); ctx.moveTo(4.6, y); ctx.lineTo(7.8, y); ctx.stroke(); } });
+  paint(() => { ctx.beginPath(); ctx.ellipse(3, -2.5, 2.7, 1.35, .38, 0, TAU); }, o.skin, Y.lw * .6);
+  ctx.restore();
+}
+
+function drawBoot(kn, an, toe, o) {
+  const S = ctx.S, dx = an.x - kn.x, dy = an.y - kn.y, d = Math.hypot(dx, dy) || 1, sneaker = Y.bootH < .2;
+  ctx.save(); ctx.transform(toe.x * S, toe.y * S, dx / d * S, dy / d * S, an.x, an.y);
+  const shoe = () => { ctx.beginPath(); ctx.moveTo(-2.9, -4); ctx.quadraticCurveTo(-4.8, 1, -4.4, 6.2); ctx.lineTo(12, 6.2); ctx.quadraticCurveTo(15.2, 5.8, 13.8, 3.4); ctx.quadraticCurveTo(10, 1.4, 6, .6); ctx.quadraticCurveTo(3.2, -1, 2.7, -4); ctx.closePath(); };
+  paint(shoe, o.boots, Y.lw, () => { ctx.fillStyle = mix(o.boots, -.18); ctx.fillRect(-7, 2.6, 24, 5); ctx.fillStyle = o.sole; ctx.fillRect(-7, 4.5, 24, 3);
+    ctx.strokeStyle = mix(o.boots, .45); ctx.lineWidth = .9; ctx.beginPath(); ctx.moveTo(7, 1.8); ctx.quadraticCurveTo(10.4, 2, 12.2, 3.4); ctx.stroke(); });
+  if (!sneaker) paint(() => { ctx.beginPath(); ctx.moveTo(-4.4, 6); ctx.lineTo(-.8, 6); ctx.lineTo(-1.6, 8); ctx.lineTo(-4, 8); ctx.closePath(); }, o.boots, Y.lw * .6);
+  ctx.restore();
+}
+
+function drawLeg(hip, kn, an, toe, o, far) {
+  const S = ctx.S, skin = far ? mix(o.skin, -.1) : o.skin, sh = c_ => far ? mix(c_, -.16) : c_;
+  if (Y.bottom === 'pants') {
+    drawTube(hip, kn, an, LEG, skin, { t0: 1.5 });
+    const cut = Y.bootH < .2 ? 1.86 : 1.7;
+    drawTube(hip, kn, an, PANT, sh(o.bottom), { t1: cut });
+    if (Y.top === 'overall') drawTube(hip, kn, an, PANT, sh(mix(o.bottom, .35)), { t0: cut - .13, t1: cut, grow: .9 });
+  } else {
+    drawTube(hip, kn, an, LEG, skin, { gloss: !far });
+    if (Y.legwear === 'thigh') drawTube(hip, kn, an, LEG, sh(o.sock), { t0: .52, grow: .35, band: sh(o.accent), gloss: !far });
+    if (Y.legwear === 'tights') drawTube(hip, kn, an, LEG, sh(o.sock), { grow: .2, gloss: !far });
+    if (Y.bottom === 'shorts') drawTube(hip, kn, an, LEG, sh(o.bottom), { t1: .36, grow: 1, band: sh(o.trim), bandEnd: true });
+  }
+  if (Y.bootH >= .2) {
+    drawTube(hip, kn, an, LEG, sh(o.boots), { t0: 2 - Y.bootH, grow: 1.1, band: sh(o.accent), gloss: !far });
+    ctx.strokeStyle = sh(mix(o.sole, -.05)); ctx.lineWidth = .8 * S;
+    for (let t = 2 - Y.bootH + .12; t < 1.9; t += .13) { const q = tube(hip, kn, an, LEG, t, t + .09, .7);
+      ctx.beginPath(); ctx.moveTo(q.L[0].x, q.L[0].y); ctx.lineTo(lp(q.L[29], q.R[0], .28).x, lp(q.L[29], q.R[0], .28).y); ctx.stroke(); }
+  }
+  drawBoot(kn, an, toe, { ...o, boots: sh(o.boots) });
+}
+
+function drawArm(sh_, el, ha, o, far) {
+  const k = c_ => far ? mix(c_, -.14) : c_, p = { ...o, skin: k(o.skin), glove: k(o.glove) };
+  drawTube(sh_, el, ha, ARM, p.skin);
+  if (Y.sleeve === 'puff') drawTube(sh_, el, ha, ARM, k(o.top), { t1: .62, grow: 2.8, band: k(o.trim), bandEnd: true });
+  if (Y.sleeve === 'bell') { const m = lp(sh_, el, .6); drawTube(m, el, lp(el, ha, .85), [[0,4.8,4.8],[1,6,6],[2,10,12]], k(o.top), { band: k(o.trim), bandEnd: true }); }
+  if (Y.sleeve === 'long') { drawTube(sh_, el, ha, ARM, k(o.top), { t1: 1.55, grow: 1.15 }); drawTube(sh_, el, ha, ARM, k(o.trim), { t0: 1.4, t1: 1.58, grow: 1.7 }); }
+  if (Y.glove === 'long') drawTube(sh_, el, ha, ARM, p.glove, { t0: .75, grow: .35, band: k(o.accent), gloss: true });
+  else if (Y.glove === 'fingerless') drawTube(sh_, el, ha, ARM, p.glove, { t0: 1.68, grow: .8, band: k(o.accent) });
+  else drawTube(sh_, el, ha, ARM, k(o.accent), { t0: 1.74, t1: 1.92, grow: .8 });
+  drawHand(el, ha, p);
+}
+
+function drawTorso(J, F, o) {
+  const S = ctx.S, P = F.P;
+  const body = () => { const q = [P(-.14, 1), P(.0, B.hipF), P(.17, 7.4), P(B.waistT, B.waistF), P(.50, 7), P(.60, B.bustF - .8), P(.69, B.bustF), P(.79, 9.4), P(.93, 6.4), P(1.04, 4.4),
+      P(1.17, 2.6), P(1.17, -3), P(1.03, -5.6), P(.90, -8.2), P(.68, -B.bustB), P(B.waistT, -B.waistB), P(.14, -9), P(-.02, -B.hipB), P(-.15, -7)];
+    smoothClosed(ctx, q); };
+  const band = (t0, t1, col, line) => { const a = P(t0, -30), b_ = P(t0, 30), c_ = P(t1, 30), d = P(t1, -30); trace([a, b_, c_, d]); ctx.fillStyle = col; ctx.fill();
+    if (line) { ctx.strokeStyle = line; ctx.lineWidth = 1.7 * S; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b_.x, b_.y); ctx.stroke(); } };
+  const poly = (list, col, line) => { trace(list.map(v => P(v[0], v[1]))); ctx.fillStyle = col; ctx.fill(); if (line) { ctx.strokeStyle = line; ctx.lineWidth = 1.4 * S; ctx.stroke(); } };
+  const stroke = (list, col, w) => { ctx.strokeStyle = col; ctx.lineWidth = w * S; ctx.beginPath(); const a = P(list[0][0], list[0][1]), m = P(list[1][0], list[1][1]), z = P(list[2][0], list[2][1]); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(m.x, m.y, z.x, z.y); ctx.stroke(); };
+  paint(body, o.skin, Y.lw * S, () => {
+    const t = Y.top;
+    if (t === 'jacket') { band(.43, .93, o.under, o.trim);
+      poly([[.50,-30],[.50,1],[.72,3.2],[.97,5.6],[1.3,1],[1.3,-30]], o.top, o.trim); poly([[.53,30],[.53,11],[.72,10],[.95,6.2],[1.3,8],[1.3,30]], o.top, o.trim); }
+    else if (t === 'tank') { band(.40, .92, o.top, o.trim); poly([[.86,-3],[.86,2],[1.2,3],[1.2,-1]], o.top);
+      stroke([[.88,5],[.78,6.5],[.42,3]], o.trim, 1); }
+    else if (t === 'crop') { band(.52, .90, o.top, o.trim); stroke([[.9,5],[1.02,2],[1.16,0]], o.top, 2.2); }
+    else if (t === 'overall') { band(.46, .93, o.top); poly([[.15,2],[.15,30],[.70,30],[.72,4]], o.bottom, ink(o.bottom)); stroke([[.70,6],[.92,3],[1.1,-4]], o.bottom, 2.6);
+      const b_ = P(.70, 6.5); ctx.fillStyle = o.accent; ctx.beginPath(); ctx.arc(b_.x, b_.y, 1.6 * S, 0, TAU); ctx.fill(); }
+    else if (t === 'corset') { band(.58, .90, o.top, o.trim); band(B.beltT, .57, o.under, o.trim); for (let y = .24; y < .52; y += .09) { stroke([[y,3],[y+.03,5],[y+.07,6]], o.trim, .7); stroke([[y+.07,3],[y+.04,5],[y,6]], o.trim, .7); } }
+    else if (t === 'armor') { band(.2, .91, o.top, o.trim); poly([[.58,3],[.90,9],[.92,2]], o.under, o.trim); stroke([[.55,4],[.38,3],[.2,5]], o.trim, 1.2); }
+    else if (t === 'leather') { band(.2, .60, o.under, o.belt); band(.60, .92, o.top, o.belt); stroke([[.9,2],[.75,4],[.62,7]], o.belt, 1.8); }
+    else if (t === 'swim') { poly([[-.4,-30],[-.4,3],[.06,5],[.30,2],[.62,10],[.86,30],[.9,5],[.76,2],[.55,-4],[.22,-30]], o.top, o.accent); stroke([[.9,5],[1.04,1],[1.15,-1]], o.accent, 1.2); stroke([[.24,-9],[.18,0],[.14,8]], o.accent, .9); }
+    if (t !== 'swim') { band(-.4, B.beltT, o.bottom); band(B.beltT - .02, B.beltT + .07, o.belt, ink(o.belt));
+    const bk = P(B.beltT + .025, 5); ctx.fillStyle = o.accent; ctx.fillRect(bk.x - 2 * S, bk.y - 2 * S, 4 * S, 4 * S); }
+    poly([[-.4,-30],[-.4,-4],[.3,-3.5],[.62,-4],[1.3,-3],[1.3,-30]], 'rgba(60,20,70,.17)');
+    stroke([[.62,2],[.55,7],[.61,11]], 'rgba(50,15,50,.35)', 1);
+    if (t === 'jacket' || t === 'crop') stroke([[.32,2.4],[.28,2.8],[.24,2.6]], ink(o.skin), .6);
+  });
+}
+
+function drawSkirt(c, J, F, o) {
+  const S = ctx.S, P = F.P, fr = F.front, g = c.jig;
+  const dot = p => (p.x - J.pelvis.x) * fr.x + (p.y - J.pelvis.y) * fr.y;
+  let a = g.hemF, b_ = g.hemB; if (dot(a) < dot(b_)) [a, b_] = [b_, a];
+  const w0 = P(B.beltT + .04, B.waistF + 1.4), w1 = P(B.beltT + .04, -B.waistB - 2), f = { x: a.x + fr.x * 11 * S, y: a.y + fr.y * 11 * S }, k = { x: b_.x - fr.x * 12 * S, y: b_.y - fr.y * 12 * S };
+  const hem = []; for (let i = 0; i <= 8; i++) { const p = lp(f, k, i / 8), d = (i % 2 ? -1.4 : 2.2) * S; hem.push({ x: p.x, y: p.y + d + Math.sin(i / 8 * Math.PI) * 3 * S }); }
+  const path = () => { ctx.beginPath(); ctx.moveTo(w1.x, w1.y); ctx.lineTo(w0.x, w0.y); const m = P(-.08, B.hipF + 4); ctx.quadraticCurveTo(m.x, m.y, f.x, f.y);
+    hem.forEach(p => ctx.lineTo(p.x, p.y)); ctx.lineTo(k.x, k.y); const n = P(-.05, -B.hipB - 5); ctx.quadraticCurveTo(n.x, n.y, w1.x, w1.y); ctx.closePath(); };
+  paint(path, o.bottom, Y.lw * S, () => {
+    for (let i = 1; i < 8; i += 2) { const top = lp(w0, w1, i / 8); trace([top, hem[i], hem[i+1]]); ctx.fillStyle = mix(o.bottom, -.22); ctx.fill();
+      ctx.strokeStyle = mix(o.bottom, .22); ctx.lineWidth = .8 * S; ctx.beginPath(); ctx.moveTo(top.x, top.y); ctx.lineTo(hem[i-1].x, hem[i-1].y); ctx.stroke(); }
+    ctx.strokeStyle = o.trim; ctx.lineWidth = 1.3 * S; ctx.beginPath(); hem.forEach((p, i) => i ? ctx.lineTo(p.x, p.y - 4 * S) : ctx.moveTo(p.x, p.y - 4 * S)); ctx.stroke();
+  });
+  ctx.strokeStyle = o.belt; ctx.lineWidth = 3 * S; ctx.beginPath(); ctx.moveTo(w0.x, w0.y); ctx.lineTo(w1.x, w1.y); ctx.stroke();
+}
+
+
+function cloth(path, col, S, inner) { paint(path, col, Y.lw * S, inner); }
+function drawCape(c, J, F, o, len, col, lining) {
+  const S = ctx.S, P = F.P, f = ctx.face, g = c.jig.hemB, sw = (g.x - g.ax) * 1.4, base = Math.max(J.anF.y, J.anB.y);
+  const a = P(1.02, 3), b_ = P(1.0, -6), y = lerp(J.pelvis.y, base, len), x = J.pelvis.x + sw, w = Math.sin(T * 2 + c.seed) * 3 * S;
+  const path = () => { ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b_.x, b_.y); ctx.bezierCurveTo(b_.x - f * 16 * S, b_.y + 25 * S, x - f * 30 * S, y - 45 * S, x - f * 46 * S + w, y);
+    ctx.quadraticCurveTo(x - f * 28 * S, y - 12 * S, x - f * 18 * S, y + 4 * S); ctx.quadraticCurveTo(x - f * 4 * S, y - 12 * S, x + f * 6 * S - w, y - 3 * S); ctx.quadraticCurveTo(x - f * 2 * S, J.pelvis.y, a.x, a.y); ctx.closePath(); };
+  cloth(path, col, S, () => { ctx.fillStyle = lining || mix(col, -.2); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(x - f * 3 * S, J.pelvis.y, x + f * 10 * S, y); ctx.lineTo(x - f * 15 * S, y + 8 * S); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = mix(col, -.3); ctx.lineWidth = 1.4 * S; for (const k of [24, 35]) { ctx.beginPath(); ctx.moveTo(b_.x, b_.y); ctx.quadraticCurveTo(x - f * (k - 6) * S, J.pelvis.y, x - f * k * S, y); ctx.stroke(); }
+    ctx.strokeStyle = o.trim; ctx.lineWidth = 5 * S; path(); ctx.stroke(); });
+}
+function drawLong(c, J, F, o) {
+  const S = ctx.S, P = F.P, f = ctx.face, w0 = P(B.beltT + .05, B.waistF + 1), w1 = P(B.beltT + .05, -B.waistB - 1.6);
+  const front = (J.anF.x - J.anB.x) * f > 0 ? J.anF : J.anB, back = front === J.anF ? J.anB : J.anF, y = Math.max(J.anF.y, J.anB.y) - 12 * S;
+  const a = { x: front.x + f * 12 * S, y }, b_ = { x: back.x - f * 15 * S, y: y - 2 * S };
+  const path = () => { ctx.beginPath(); ctx.moveTo(w1.x, w1.y); ctx.lineTo(w0.x, w0.y); const m = P(-.2, B.hipF + 7); ctx.quadraticCurveTo(m.x, m.y, a.x, a.y);
+    for (let i = 1; i <= 6; i++) { const p = lp(a, b_, i / 6), q = lp(a, b_, (i - .5) / 6); ctx.quadraticCurveTo(q.x, q.y + 6 * S, p.x, p.y); }
+    const n = P(-.2, -B.hipB - 8); ctx.quadraticCurveTo(n.x, n.y, w1.x, w1.y); ctx.closePath(); };
+  cloth(path, o.bottom, S, () => { for (let i = 1; i < 6; i++) { const t = lp(w0, w1, i / 6), h = lp(a, b_, i / 6);
+      trace([t, { x: h.x, y: h.y + 8 * S }, { x: h.x - f * 8 * S, y: h.y + 8 * S }]); ctx.fillStyle = mix(o.bottom, i % 2 ? -.2 : .1); ctx.fill(); }
+    ctx.strokeStyle = o.trim; ctx.lineWidth = 1.4 * S; ctx.beginPath(); ctx.moveTo(a.x, a.y - 5 * S); ctx.lineTo(b_.x, b_.y - 5 * S); ctx.stroke(); });
+  if (Y.apron) { const l = P(B.beltT, B.waistF + 2), r = P(B.beltT, -1), m = lp(l, a, .6), n = { x: r.x + f * 3 * S, y: m.y + 4 * S };
+    cloth(() => { ctx.beginPath(); ctx.moveTo(r.x, r.y); ctx.lineTo(l.x, l.y); ctx.quadraticCurveTo(m.x + f * 4 * S, (l.y + m.y) / 2, m.x, m.y); ctx.quadraticCurveTo((m.x + n.x) / 2, m.y + 9 * S, n.x, n.y); ctx.closePath(); }, o.apron, S,
+      () => { ctx.strokeStyle = mix(o.apron, -.18); ctx.lineWidth = 1.5 * S; ctx.beginPath(); ctx.moveTo(lp(l, r, .5).x, l.y); ctx.lineTo(lp(m, n, .5).x, m.y); ctx.stroke(); }); }
+}
+function drawFlap(c, J, F, o, sheer) {
+  const S = ctx.S, P = F.P, f = ctx.face, g = c.jig.hemF, a = P(B.beltT + .05, sheer ? 3 : 6), b_ = P(B.beltT + .05, -B.waistB - 2);
+  const y = lerp(J.pelvis.y, Math.max(J.anF.y, J.anB.y), sheer ? .72 : .86), x = J.pelvis.x + (g.x - g.ax);
+  ctx.save(); if (sheer) ctx.globalAlpha *= .72;
+  const path = () => { ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(x - f * 2 * S, J.pelvis.y + 30 * S, x - f * 8 * S, y); ctx.quadraticCurveTo(x - f * 20 * S, y + 9 * S, x - f * 33 * S, y - 5 * S);
+    ctx.quadraticCurveTo(x - f * 18 * S, J.pelvis.y + 20 * S, b_.x, b_.y); ctx.closePath(); };
+  cloth(path, sheer ? o.cape : o.bottom, S, () => { ctx.strokeStyle = o.trim === '#fffaf0' ? o.accent : o.trim; ctx.lineWidth = 3.4 * S; path(); ctx.stroke();
+    ctx.strokeStyle = mix(sheer ? o.cape : o.bottom, -.18); ctx.lineWidth = 1.2 * S; for (const k of [15, 24]) { ctx.beginPath(); ctx.moveTo(b_.x, b_.y); ctx.quadraticCurveTo(x - f * k * S, J.pelvis.y + 30 * S, x - f * k * S, y + 6 * S); ctx.stroke(); } });
+  ctx.restore();
+}
+function flower(x, y, r, col) { for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; ctx.fillStyle = col; ctx.strokeStyle = '#c08850'; ctx.lineWidth = r * .15; ctx.beginPath(); ctx.ellipse(x + Math.cos(a) * r * .6, y + Math.sin(a) * r * .6, r * .55, r * .38, a, 0, TAU); ctx.fill(); ctx.stroke(); }
+  ctx.fillStyle = '#f0a030'; ctx.beginPath(); ctx.arc(x, y, r * .3, 0, TAU); ctx.fill(); }
+function drawWeapon(c, J, o) {
+  const S = ctx.S, k = Y.weapon, atk = c.state === 'ragdoll';
+  const fore = Math.atan2(J.haF.y - J.elF.y, (J.haF.x - J.elF.x) * ctx.face);
+  ctx.save(); ctx.translate(J.haF.x, J.haF.y); ctx.scale(ctx.face * S, S);
+  ctx.rotate(k === 'staff' ? -1.53 + (fore - .6) * .25 : k === 'bow' ? fore * .6 + .35 : fore * .5 + .55);
+  const poly = (d, col) => shape2(new Path2D(d), col);
+  if (k === 'staff') { poly('M-62,-1.6 L58,-1.6 L58,1.6 L-62,1.6Z', '#e8e8f4'); for (const x of [-40, 20, 50]) poly(`M${x},-2.6 h5 v5.2 h-5Z`, o.trim);
+    poly('M58,0 L64,-11 L72,-13 L67,-7 L82,0 L67,7 L72,13 L64,11Z', o.trim); ctx.shadowColor = o.accent; ctx.shadowBlur = 14; poly('M63,0 a6.5,6.5 0 1,0 13,0 a6.5,6.5 0 1,0 -13,0Z', o.accent); ctx.shadowBlur = 0;
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(67.5, -2.4, 1.8, 0, TAU); ctx.fill(); }
+  else if (k === 'bow') { poly('M-14,-2.5 L30,-2.5 L32,2.5 L-8,3 L-12,9 L-18,8Z', '#6a4634'); poly('M22,-25 Q38,-12 30,0 Q38,12 22,25 Q31,10 25,0 Q31,-10 22,-25Z', '#8a8e9e');
+    ctx.strokeStyle = '#e8e8f0'; ctx.lineWidth = .7; ctx.beginPath(); ctx.moveTo(22, -25); ctx.lineTo(6, 0); ctx.lineTo(22, 25); ctx.stroke(); poly('M30,-1 L42,0 L30,1Z', '#d8dce8'); }
+  else { const long = k === 'rapier' ? 70 : 82, w = k === 'rapier' ? 1.8 : 4.6;
+    poly('M-13,-1.8 L1,-1.8 L1,1.8 L-13,1.8Z', '#5a3424'); poly('M-17,0 l3,-3 l3,3 l-3,3Z', o.trim);
+    if (k === 'flower') { let d = 'M5,-3'; for (let x = 12; x <= 72; x += 10) d += ` Q${x - 5},${(x / 10 % 2 < 1 ? -7 : 1)} ${x},-3`; d += ' L86,1'; for (let x = 72; x >= 12; x -= 10) d += ` Q${x - 5},${(x / 10 % 2 < 1 ? 7 : -1)} ${x - 10},3`; poly(d + 'Z', '#e4e8f4'); }
+    else { poly(`M5,${-w} L${long},${-w * .7} L${long + 11},0 L${long},${w * .7} L5,${w}Z`, '#dfe4f2'); ctx.strokeStyle = k === 'sword' ? '#5a74c0' : '#8a90a8'; ctx.lineWidth = k === 'sword' ? 2 : .6; ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(long, 0); ctx.stroke(); }
+    poly(k === 'rapier' ? 'M0,-7 Q10,0 0,7 Q4,0 0,-7Z' : 'M0,-13 Q9,-9 6,-3 L9,0 L6,3 Q9,9 0,13 L2,0Z', o.trim);
+    if (k === 'flower') { flower(3, -4, 6, '#fffaf0'); flower(8, 5, 4.5, '#ffe2a0'); } }
+  ctx.restore();
+}
+function shape2(p, col) { ctx.strokeStyle = ink(col); ctx.lineWidth = Y.lw * 2; ctx.stroke(p); ctx.fillStyle = col; ctx.fill(p); }
+function drawDetails(c, J, F, o) {
+  const S = ctx.S, P = F.P, f = ctx.face;
+  const line = (a, b_, col, w) => { ctx.strokeStyle = col; ctx.lineWidth = w * S; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b_.x, b_.y); ctx.stroke(); };
+  const dot = (p, r, col) => { ctx.fillStyle = col; ctx.strokeStyle = ink(col); ctx.lineWidth = .6 * S; ctx.beginPath(); ctx.arc(p.x, p.y, r * S, 0, TAU); ctx.fill(); ctx.stroke(); };
+  if (Y.straps) { for (const t of [.25, .5]) { const a = lp(J.pelvis, J.knF, t), n = { x: 8 * S, y: 0 }; line({ x: a.x - n.x, y: a.y - 2 * S }, { x: a.x + n.x, y: a.y + 1 * S }, o.belt, 2.6); dot(a, 1.4, o.accent); }
+    line(P(.9, -6), P(.2, 6), o.belt, 2.4); line(P(.2, -7), P(.07, 8), o.belt, 2.4); }
+  if (Y.top === 'armor') { const p = P(.93, -4); paint(() => { ctx.beginPath(); ctx.ellipse(p.x, p.y, 8 * S, 5.5 * S, -.3 * f, 0, TAU); }, '#dcdeea', .7 * S); line(P(.9, -9), P(.99, 1), o.trim, 1.5); dot(P(.84, 7), 2.4, o.trim); }
+  if (Y.flowers) { const p = P(.17, 7); flower(p.x, p.y, 4.5 * S, '#fffaf0'); const q = lp(J.elF, J.haF, .8); flower(q.x, q.y, 4 * S, '#fffaf0'); line(P(1.1, -3), P(.86, 5), o.accent, .9); line(P(.14, -8), lp(J.pelvis, J.knF, .45), o.accent, .9); }
+  if (Y.scarf) { const n = P(1.08, 0), w = Math.sin(T * 3 + c.seed) * 4 * S; paint(() => { ctx.beginPath(); ctx.moveTo(n.x, n.y - 4 * S); ctx.quadraticCurveTo(n.x - f * 28 * S, n.y + 2 * S + w, n.x - f * 58 * S, n.y + 22 * S - w); ctx.lineTo(n.x - f * 50 * S, n.y + 26 * S); ctx.quadraticCurveTo(n.x - f * 24 * S, n.y + 14 * S, n.x, n.y + 6 * S); ctx.closePath(); }, o.cape, .7 * S);
+    paint(() => { ctx.beginPath(); ctx.ellipse(n.x, n.y + S, 8 * S, 4.5 * S, .25 * f, 0, TAU); }, o.cape, .7 * S); }
+}
+
+function drawFighter(c) {
+  use(c);
+  const J = c.joints, S = c.S, o = c.outfit, F = torsoFrame(J, c.face, S), ang = headAngleOf(J);
+  ctx.save(); ctx.globalAlpha = c.alpha * (c.invuln > 0 && c.state !== 'ragdoll' ? (Math.sin(T * 50) > 0 ? 1 : .45) : 1); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.S = S; ctx.face = c.face; ctx.gx = J.pelvis.x; ctx.gs = S;
+  const shF = F.P(.91, -2.4), shB = F.P(.93, 2);
+  const hip0 = F.P(.05, -2), hip1 = F.P(.07, 2.5);
+  if (Y.cape) drawCape(c, J, F, o, .86, o.cape, o.lining);
+  if (Y.tails) drawCape(c, { ...J, neck: J.pelvis }, { P: (t, s) => F.P(t * .2, s * .8) }, o, .6, o.cape, o.lining);
+  if (Y.bottom === 'sarong') drawFlap(c, J, F, o, true);
+  if (Y.bottom === 'slit') drawFlap(c, J, F, o, false);
+  if (isLongHair(Y.hair)) { hairShape(c.hair, S, Y.hair === 'ayane' ? 13 : 14, o.hair, o.hair2); }
+  if (isPonyHair(Y.hair) || Y.hair === 'low') hairShape(c.hair, S, 11.5, o.hair, o.hair2);
+  if (isTwinHair(Y.hair)) hairShape(c.hair2, S, 6.5, mix(o.hair, -.14), o.hair2);
+  if (Y.hair !== 'fluffy') drawBackHair(c, ang); else drawBackHair(c, ang);
+  const bFront = c.pose.bFront > .5 && c.state !== 'ragdoll';
+  if (!bFront) drawArm(shB, J.elB, J.haB, o, true);
+  drawLeg(hip1, J.knB, J.anB, J.toeB, o, true);
+  drawLeg(hip0, J.knF, J.anF, J.toeF, o, false);
+  drawTorso(J, F, o);
+  if (Y.bottom === 'skirt') drawSkirt(c, J, F, o);
+  else if (Y.bottom === 'long') drawLong(c, J, F, o);
+  else if (Y.top !== 'swim') { /* blend the front hip into the waistband so no seam ring shows */
+    const q = tube(hip0, J.knF, J.anF, Y.bottom === 'pants' ? PANT : LEG, .05, .3, Y.bottom === 'pants' ? -.2 : .8); trace(q.L.concat(q.R.slice().reverse())); ctx.fillStyle = o.bottom; ctx.fill(); }
+  const n0 = F.P(.99, -.6), n1 = lp(J.neck, J.head, .8);
+  drawTube(n0, lp(n0, n1, .5), n1, [[0,4.4,4.6],[1,3.1,3.3],[2,3.2,3.5]], mix(o.skin, -.07));
+  if (Y.top === 'jacket') { const a = F.P(1.1, -6), b_ = F.P(.98, -1), d = F.P(1.21, -3.5); paint(() => trace([a, b_, d]), o.top, Y.lw * S, null, o.trim); }
+  else if (Y.top !== 'overall' && Y.top !== 'swim' && !Y.scarf) { ctx.strokeStyle = o.accent; ctx.lineWidth = 2.2 * S; const a = F.P(1.1, -3.4), b_ = F.P(1.07, 3); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b_.x, b_.y); ctx.stroke(); }
+  drawHead(c, ang);
+  if (isTwinHair(Y.hair)) hairShape(c.hair, S, 7.5, o.hair, o.hair2);
+  drawDetails(c, J, F, o);
+  if (Y.weapon) drawWeapon(c, J, o);
+  drawArm(shF, J.elF, J.haF, o, false);
+  if (bFront) drawArm(shB, J.elB, J.haB, o, false);
+  ctx.restore();
+}
+
+function headSpace(c, ang) { const J = c.joints, s = c.S * Y.head; ctx.translate(J.head.x, J.head.y); ctx.rotate(ang); ctx.scale(c.face * s, s); }
+const P2 = str => new Path2D(str);
+function shape(p, fill, line, w) { ctx.strokeStyle = line; ctx.lineWidth = (w || Y.lw) * 2 * FIN.line / Y.head + .01; ctx.stroke(p); ctx.fillStyle = fill; ctx.fill(p); }
+function drawBackHair(c, ang) {
+  const o = c.outfit, lk = lockOffset(c, ang), x = lk.x, y = lk.y;
+  ctx.save(); headSpace(c, ang);
+  const drop = isLongHair(Y.hair) ? (Y.hair === 'ayane' ? 31 : 29) : Y.hair === 'bob' ? 18 : Y.hair === 'fluffy' ? 12 : 15;
+  const p = P2(`M3,-19 C-13,-22 -20,-9 -18,3 Q-18,${drop*.7} ${-17+x},${drop+y} L${-11+x*.7},${drop-5} L${-8+x*.6},${drop+3+y} L-4,${drop-7} L${3+x*.4},${drop-2} Q2,8 6,2 L13,-6 Q13,-17 3,-19Z`);
+  shape(p, mix(o.hair, -.18), ink(o.hair));
+  ctx.restore();
+}
+
+function drawHead(c, ang) {
+  const Q = FACES[c.fi == null ? faceSel : c.fi];
+  const o = c.outfit, X = c.expr, lk = lockOffset(c, ang), x = lk.x * .6, y = lk.y * .6, line = ink(o.hair), skinLine = FIN.dark || '#8a4a4c';
+  ctx.save(); headSpace(c, ang); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const shapes = [null,
+    'M-10,-5 C-10,-17 12,-18 13,-6 C13.5,-2 12.6,1 13,4 C13,8 11,12.4 7.6,16 Q6.2,17.2 4.4,16.4 C0,14.4 -4,12 -6.8,8 C-9,4 -10,0 -10,-5Z',
+    'M-10,-5 C-10,-17 12,-18 13,-6 C13.4,-2 12.4,1.5 13,3.5 L11.2,10 L6.6,16.6 L4.8,16.4 L-3.6,11.4 L-7,7 C-9,4 -10,0 -10,-5Z',
+    'M-10.4,-5 C-10.4,-17 12.4,-18 13.4,-6 C14,-1 13,1 14,4 C14,8 11,11 7,12.8 Q5.4,13.6 3.6,13 C-1.5,11.8 -6,10.6 -8,7 C-9.8,4 -10.4,0 -10.4,-5Z'];
+  const face_ = P2(shapes[Q.shape] || 'M-10,-5 C-10,-17 12,-18 13,-6 C13.6,-2 13,1 13.4,3 C13.4,6.5 11,10 6.8,14.2 Q5.8,15.2 4.4,14.5 C-.5,12.6 -4.5,10.4 -6.8,7 C-9,4 -10,0 -10,-5Z');
+  const face = face_;
+  shape(face, o.skin, skinLine, .55);
+  ctx.save(); ctx.clip(face);
+  ctx.fillStyle = 'rgba(205,100,110,.2)'; ctx.fill(P2('M-12,-8 L15,-9 L14,-3.6 Q3,-6.4 -5,-2 L-5.6,7 L2,15 L-12,15Z'));
+  for (const [bx, rx] of [[-.2, 3.4], [11.8, 2]]) { const g = ctx.createRadialGradient(bx, 6, 0, bx, 6, rx); g.addColorStop(0, `rgba(255,100,120,${Q.blush * 1.6})`); g.addColorStop(1, 'rgba(255,100,120,0)'); ctx.fillStyle = g; ctx.fillRect(bx - 4, 2, 8, 8); }
+  ctx.restore();
+  shape(P2('M-7.6,-1 C-11.8,-3 -12,4.6 -7,6.2Z'), o.skin, skinLine, .5);
+  const eye = (ex, w, near) => {
+    const ey = .6 + Q.ey; ctx.save(); ctx.translate(ex, ey); ctx.rotate(near ? Q.tilt : -Q.tilt); ctx.scale(w * Q.ew, Q.eh);
+    if (X === 'ko' || X === 'hurt') { ctx.strokeStyle = '#3a1826'; ctx.lineWidth = 1.2; ctx.stroke(P2(X === 'ko' ? 'M-3,.8 Q0,-1.6 3,.8' : (near ? 'M-3,-2 L2,0 L-3,2' : 'M3,-2 L-2,0 L3,2'))); ctx.restore(); return; }
+    const wh = P2('M-3.7,-1.5 Q0,-4.3 3.6,-2.1 Q4,1.4 2.3,3.3 Q0,4.2 -2.3,3.3 Q-3.6,1.4 -3.7,-1.5Z'); ctx.fillStyle = '#fff'; ctx.fill(wh);
+    ctx.save(); ctx.clip(wh);
+    const g = ctx.createLinearGradient(0, -3.2, 0, 4); g.addColorStop(0, mix(o.eye, -.72)); g.addColorStop(.48, o.eye); g.addColorStop(1, mix(o.eye, .65));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(.55, .35, 2.75 * Q.iris, 3.8 * Q.iris, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = mix(o.eye, -.65); ctx.lineWidth = .5; ctx.stroke();
+    ctx.fillStyle = mix(o.eye, -.8); ctx.beginPath(); ctx.ellipse(.65, .2, 1.15, 1.8, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = mix(o.eye, .75); ctx.beginPath(); ctx.ellipse(.5, 2.75, 1.5, .65, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(-.75, -1.15, 1.05, 1.2, -.3, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.arc(1.8, 1.9, .48, 0, TAU); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = '#35141f'; ctx.translate(0, -2.6); ctx.scale(1, Q.lash / Math.sqrt(Q.eh)); ctx.translate(0, 2.6); ctx.fill(P2('M-4.4,-.9 Q-1,-5.2 4,-3 L5.1,-3.7 L4.5,-1.6 Q.4,-3.7 -3.6,-.8Z'));
+    ctx.strokeStyle = 'rgba(100,45,50,.7)'; ctx.lineWidth = .45; ctx.stroke(P2('M-1.8,3.9 Q0,4.4 2,3.6')); ctx.stroke(P2('M-2.8,-4.6 Q0,-5.6 2.6,-4.7'));
+    ctx.restore();
+  };
+  eye(1.2, 1.02, true); eye(10.4, .62, false);
+  ctx.strokeStyle = skinLine; ctx.lineWidth = .65; ctx.stroke(P2('M9.2,5.2 L10.1,6.3 L9.1,6.6'));
+  if (X === 'attack' || X === 'ko') shape(P2('M4.8,9 Q7.2,8.2 9.6,8.9 Q7.6,12.6 4.8,9Z'), '#a8324a', '#6a1c30', .35);
+  else { const my = [0, 1.2, 1.4, -.5][Q.shape]; ctx.save(); ctx.translate(0, my);
+    if (Q.lip && X !== 'hurt') { ctx.fillStyle = Q.lip; ctx.fill(P2('M5,9.4 Q6.4,8.4 7.4,9 Q8.4,8.4 9.6,9.1 Q7.6,12 5,9.4Z')); }
+    ctx.strokeStyle = '#8a3446'; ctx.lineWidth = .65; ctx.stroke(P2(X === 'hurt' ? 'M5.2,10.2 Q7.2,8.6 9,10' : ['M5,9.2 Q7.2,10.6 9.4,8.9','M5,9.4 Q7.4,10 9.6,9.1','M5.2,9.8 L9.4,9.2','M5.4,9.2 Q7.3,11.4 9.2,9','M4.8,8.8 Q7.2,12.8 9.6,8.6 Q7.2,9.8 4.8,8.8'][Q.mouth])); ctx.restore(); }
+  const g = ctx.createLinearGradient(0, -22, 0, 10); g.addColorStop(0, mix(o.hair, .08)); g.addColorStop(1, mix(o.hair, -.1));
+  const fl = Y.hair === 'fluffy';
+  const bangs = P2(fl
+    ? `M-12,10 L-13,5 L-20,8 L-16,0 L-22,-3 L-16,-8 L-19,-15 L-11,-15 L-11,-23 L-4,-19 L1,-26 L5,-20 L12,-23 L12,-16 L19,-13 L14,-9 L16,-2 L12,-5 L11.4,-2 L8.6,-8 L6.4,-3.6 L4.4,-9 L0,-3.4 L-.6,-8.4 L-4,-2 L-3.4,4 L-6,1 L-7,8 L-9,5Z`
+    : `M-12,7 C-20,-8 -13,-21 1,-21 C13,-21.5 17,-12 14.6,-1 Q13.4,-4 12.8,-5.6 Q12.6,-2.6 11,-1 Q11.4,-6 9,-9 Q8.8,-5 6,-2.6 Q6.8,-6.4 5,-9.6 Q3.4,-4.8 -2.2,-3 Q.2,-6 0,-9 Q-2,-5.4 -4.4,-4.4 Q-3,2 -4.2,7 Q${-4+x*.5},${12+y} ${-1+x},${18+y} Q-8,13 -7.6,4 L-9,-1 Q-9,4 -12,7Z`);
+  shape(bangs, g, line);
+  ctx.save(); ctx.clip(bangs);
+  ctx.fillStyle = mix(o.hair2, .15); ctx.globalAlpha *= .8; ctx.fill(P2('M-15,-9 Q-1,-19 15,-11 L14,-8.6 L11,-12 L9,-9.6 L7,-13.6 L3,-11 L1,-14.4 L-4,-11 L-6,-12.4 L-9,-7.6 L-10,-9 L-14,-5Z'));
+  ctx.restore();
+  ctx.strokeStyle = mix(o.hair, -.35); ctx.lineWidth = .6; ctx.stroke(P2('M2,-20 Q-9,-16 -13,-4 M4,-20 Q7,-15 5,-9.6 M-3,-18 Q-3,-12 -4.4,-5'));
+  shape(P2(`M12.8,-9 Q16,0 ${13.8+x*.5},${7+y*.5} Q${13+x},${11+y} ${14.5+x},${14+y} Q10.6,9 12.6,2Z`), g, line, .5);
+  ctx.strokeStyle = mix(o.hair, -.45); ctx.lineWidth = Q.bt; const lift = X === 'attack' ? 1.4 : 0;
+  ctx.globalAlpha *= .8; ctx.stroke(P2(`M-2,${-5.8 - Q.brow} Q1,-7.4 4.6,${-6+lift+Q.brow} M8.8,${-6.2+lift+Q.brow} Q10.6,-7.2 12.4,${-6 - Q.brow}`)); ctx.globalAlpha /= .8;
+  if (Y.hair === 'bun') { for (const [bx, by, r] of [[-10, -18, 7.5]]) { const bp = new Path2D(); bp.arc(bx, by, r, 0, TAU); shape(bp, o.hair, line); ctx.strokeStyle = o.hair2; ctx.lineWidth = 1; ctx.stroke(P2('M-15,-20 Q-11,-25 -6,-22 M-14,-16 Q-10,-19 -6,-16')); }
+    shape(P2('M-12,-11 Q-5,-17 0,-19 L-2,-15 Q-7,-13 -11,-8Z'), o.accent, ink(o.accent), .5); }
+  if (Y.flowers) { flower(-5, -17, 4.6, '#fffaf0'); flower(-11, -9, 3.6, '#ffd890'); }
+  if (Y.hat) { shape(P2('M-8,-17 Q-9,-34 -24,-38 Q-3,-45 9,-19Z'), o.top, ink('#8a86a8'));
+    shape(P2('M-27,-10 Q-12,-24 4,-22 Q20,-22 27,-15 Q12,-17 2,-16 Q-12,-15 -27,-10Z'), o.top, ink('#8a86a8'));
+    shape(P2('M-9,-19 Q0,-24 9,-20 L8,-16.5 Q0,-19.5 -8,-15.5Z'), o.under, ink(o.under), .4); flower(7, -20, 3.4, o.trim); }
+  if (Y.hair === 'low') shape(P2('M-15,3 l5,-2 l2,8 l-5,2Z'), o.accent, ink(o.accent), .5);
+  if (Y.hair === 'bob') shape(P2('M-12,-13 Q0,-22 13,-13 L12,-10.5 Q0,-18.5 -11,-10Z'), o.accent, ink(o.accent), .5);
+  if (isPonyHair(Y.hair)) { if (o.accent) { ctx.save(); ctx.translate(-11.5, -14); ctx.rotate(-.7); shape(P2('M-2.5,-4.5 L2.5,-4.5 L3,4.5 L-3,4.5Z'), o.accent, ink(o.accent)); ctx.restore(); } }
+  if (false) { ctx.strokeStyle = o.accent; ctx.lineWidth = 2.4; ctx.stroke(P2('M-9,-15 Q3,-20.5 13,-11.5')); }
+  if (isTwinHair(Y.hair)) for (const px of [-11, 7]) shape(P2(`M${px},-17 l-6,-4 l1,8 Z M${px},-17 l6,-5 l0,8 Z`), o.accent, ink(o.accent), .5);
+  if (isLongHair(Y.hair) && !Y.hat) { ctx.save(); ctx.translate(-8, -13); shape(P2('M0,-4 L1.3,-1.3 L4,0 L1.3,1.3 L0,4 L-1.3,1.3 L-4,0 L-1.3,-1.3Z'), o.accent, ink(o.accent), .5); ctx.restore(); }
+  if (Y.hair === 'ayane') { shape(P2('M-14,-16 Q-8,-21 -2,-18 L-5,-13 Q-10,-14 -14,-16Z'), o.accent, ink(o.accent), .5); }
+  if (Y.hair === 'honoka' || Y.hair === 'marie') { for (const px of [-11, 7]) { ctx.fillStyle = o.trim; ctx.beginPath(); ctx.arc(px, -17, 2.4, 0, TAU); ctx.fill(); } }
+  if (Y.top === 'jacket' && Y.hair === 'pony') { ctx.fillStyle = o.accent; ctx.beginPath(); ctx.arc(-6.6, 6.8, 1.3, 0, TAU); ctx.fill(); }
+  ctx.restore();
+}
+
+function drawShadow(c) {
+  const J = c.joints, rag = c.state === 'ragdoll';
+  const px = rag ? J.pelvis.x : c.x;
+  const h = rag ? clamp((GROUND_Y - J.pelvis.y) / 150, 0, 1) : clamp(c.z / 200, 0, 1);
+  ctx.save(); ctx.globalAlpha = .35 * c.alpha * (1 - h * .7); ctx.fillStyle = '#000'; ctx.beginPath();
+  ctx.ellipse(px, GROUND_Y + 2, (rag ? 62 : 40) * (1 - h * .3), 8.5, 0, 0, TAU); ctx.fill(); ctx.restore();
+}
+
+/* ---- pre-rendered city street: 4 parallax layers, rendered once ---- */
+function mkLayer(w, h, sc) {
+  const c = document.createElement('canvas'); c.width = Math.round(w * sc); c.height = Math.round(h * sc);
+  const g = c.getContext('2d'); g.scale(sc, sc);
+  return { cv: c, g, sc, w, h };
+}
+function buildBackground() {
+  let seed = 7; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const FAR = 1700;                                         // extra width so any window shape is covered
+  // -- L0: sky, sun, stars (barely scrolls)
+  const L0 = mkLayer(WORLD_W * .12 + FAR, 540, 1), g0 = L0.g, w0 = L0.w;
+  const sk = g0.createLinearGradient(0, 0, 0, 340);
+  sk.addColorStop(0, '#1e1448'); sk.addColorStop(.45, '#6b2f7a'); sk.addColorStop(.8, '#f0707a'); sk.addColorStop(1, '#ffc08a');
+  g0.fillStyle = sk; g0.fillRect(0, 0, w0, 372);
+  const sx = 760, sy = 285;
+  const sg = g0.createRadialGradient(sx, sy, 10, sx, sy, 200); sg.addColorStop(0, 'rgba(255,240,200,.95)'); sg.addColorStop(.25, 'rgba(255,190,140,.55)'); sg.addColorStop(1, 'rgba(255,150,120,0)');
+  g0.fillStyle = sg; g0.fillRect(sx - 220, 60, 440, 320);
+  g0.fillStyle = '#fff2cf'; g0.beginPath(); g0.arc(sx, sy, 46, 0, TAU); g0.fill();
+  g0.fillStyle = 'rgba(255,255,255,.7)'; for (let i = 0; i < 90; i++) g0.fillRect(r() * w0, r() * 150, 1.4, 1.4);
+  // -- L1/L2: skylines
+  const skyline = (L, base, minH, maxH, col, win, wc) => {
+    const g = L.g; let x = -20;
+    while (x < L.w + 20) {
+      const w = 40 + r() * 70, h = minH + r() * (maxH - minH);
+      g.fillStyle = col; g.fillRect(x, base - h, w, h + 40);
+      if (win) for (let yy = base - h + 10; yy < base - 10; yy += 14) for (let xx = x + 6; xx < x + w - 8; xx += 11) {
+        if (r() < win) { g.fillStyle = wc[Math.floor(r() * wc.length)]; g.fillRect(xx, yy, 5, 7); }
+      }
+      x += w + r() * 6;
+    }
+  };
+  const L1 = mkLayer(WORLD_W * .35 + FAR, 372, 1.5); skyline(L1, 320, 70, 190, '#5a2c6e', .12, ['#ffd98a', '#ffb0b0']);
+  const L2 = mkLayer(WORLD_W * .6 + FAR, 372, 1.5);  skyline(L2, 345, 60, 160, '#3a1d57', .2, ['#ffd98a', '#ffe9b0', '#9be7ff']);
+  // -- L3: shop fronts, sidewalk, road, lamps (scrolls 1:1 with the world)
+  const L3 = mkLayer(WORLD_W, 540, 1.5), g = L3.g;
+  const shopY = 288, shopB = 372;
+  const shops = [['#2b2347','RAMEN','#ff4f7a'],['#2d3a52','24H','#6ae6ff'],['#43264a','BAR','#ffd04f'],['#25364a','ARCADE','#8dff7a'],['#3a2750','PIZZA','#ff8a3d'],['#2b2d55','KARAOKE','#d27bff'],['#352445','TEA','#7affd0'],['#40283a','NOODLES','#ff6aa8'],['#2a3550','BOOKS','#7ab8ff']];
+  const sw = 150, nShops = Math.ceil(WORLD_W / sw);
+  for (let i = 0; i < nShops; i++) {
+    const [col, name, neon] = shops[(i * 4 + (i >> 2)) % shops.length], x = i * sw, tall = (i % 3) * 14;
+    g.fillStyle = col; g.fillRect(x, shopY - 30 - tall, sw, shopB - shopY + 30 + tall);
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x, shopY - 30 - tall, 3, shopB - shopY + 30 + tall);
+    for (let k = 0; k < 3; k++) { g.fillStyle = r() < .6 ? '#ffd98a' : '#2a2140'; g.fillRect(x + 14 + k * 38, shopY - 20 - tall, 24, 22); }
+    for (let k = 0; k < 8; k++) { g.fillStyle = k % 2 ? '#f4f0f4' : neon; g.beginPath(); g.moveTo(x + 6 + k * (sw - 12) / 8, shopY + 18); g.lineTo(x + 6 + (k + 1) * (sw - 12) / 8, shopY + 18); g.lineTo(x + 6 + (k + 1) * (sw - 12) / 8 + 1, shopY + 38); g.lineTo(x + 6 + k * (sw - 12) / 8 - 1, shopY + 38); g.fill(); }
+    g.fillStyle = '#ffe8b8'; g.globalAlpha = .85; g.fillRect(x + 10, shopY + 42, sw * .5, shopB - shopY - 44); g.globalAlpha = 1;
+    g.fillStyle = '#1a1226'; g.fillRect(x + sw * .62, shopY + 44, sw * .26, shopB - shopY - 44);
+    g.save(); g.shadowColor = neon; g.shadowBlur = 14; g.fillStyle = neon; g.font = '800 17px system-ui,sans-serif'; g.textAlign = 'center';
+    g.fillText(name, x + sw / 2, shopY + 8); g.restore();
+  }
+  const sw2 = g.createLinearGradient(0, 372, 0, 408); sw2.addColorStop(0, '#8d7a98'); sw2.addColorStop(1, '#6e5f80');
+  g.fillStyle = sw2; g.fillRect(0, 372, WORLD_W, 36);
+  g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 1;
+  for (let x = -10; x < WORLD_W; x += 56) { g.beginPath(); g.moveTo(x, 372); g.lineTo(x - 18, 408); g.stroke(); }
+  g.fillStyle = '#b9a9c4'; g.fillRect(0, 406, WORLD_W, 4); g.fillStyle = '#3a3048'; g.fillRect(0, 410, WORLD_W, 3);
+  const rd = g.createLinearGradient(0, 413, 0, 540); rd.addColorStop(0, '#3a3548'); rd.addColorStop(1, '#201c2c');
+  g.fillStyle = rd; g.fillRect(0, 413, WORLD_W, 127);
+  for (let i = 0; i < 1100; i++) { g.fillStyle = r() < .5 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.08)'; g.fillRect(r() * WORLD_W, 413 + r() * 127, 2 + r() * 6, 1.5); }
+  g.fillStyle = 'rgba(255,230,160,.55)';
+  for (let x = 20; x < WORLD_W; x += 120) { g.beginPath(); g.moveTo(x, 508); g.lineTo(x + 70, 508); g.lineTo(x + 66, 514); g.lineTo(x - 4, 514); g.fill(); }
+  g.fillStyle = 'rgba(255,255,255,.3)';
+  [700, 1650].forEach(cx => { for (let i = 0; i < 9; i++) { const x = cx + i * 22; g.beginPath(); g.moveTo(x, 418); g.lineTo(x + 12, 418); g.lineTo(x + 18, 500); g.lineTo(x + 4, 500); g.fill(); } });
+  for (let lx = 230; lx < WORLD_W; lx += 520) {                 // street lamps
+    g.fillStyle = '#2a2236'; g.fillRect(lx - 3, 220, 6, 170); g.fillRect(lx - 3, 220, 26, 5);
+    const lg = g.createRadialGradient(lx + 22, 232, 2, lx + 22, 232, 90); lg.addColorStop(0, 'rgba(255,230,160,.8)'); lg.addColorStop(1, 'rgba(255,200,120,0)');
+    g.fillStyle = lg; g.fillRect(lx - 70, 150, 180, 170);
+    g.fillStyle = '#fff4d0'; g.beginPath(); g.ellipse(lx + 22, 228, 9, 4, 0, 0, TAU); g.fill();
+  }
+  return [{ ...L0, par: .12 }, { ...L1, par: .35 }, { ...L2, par: .6 }, { ...L3, par: 1 }];
+}
+const BG = buildBackground();
+const STAGE_HAZARDS = [
+  { id:'arcade', x:620, width:108, kind:'neon', label:'ARCADE', color:'#8dff7a', damage:5 },
+  { id:'wall', x:1190, width:118, kind:'wall', label:'NEON WALL', color:'#ff4f7a', damage:7 },
+  { id:'bar', x:1770, width:120, kind:'table', label:'BAR', color:'#ffd04f', damage:6 },
+];
+function drawStageHazards() {
+  for (const h of STAGE_HAZARDS) {
+    ctx.save(); ctx.globalAlpha = .86; ctx.lineJoin = 'round';
+    if (h.kind === 'neon') {
+      ctx.fillStyle = '#17182c'; ctx.fillRect(h.x - 45, 278, 90, 28);
+      ctx.strokeStyle = h.color; ctx.lineWidth = 3; ctx.shadowColor = h.color; ctx.shadowBlur = 14; ctx.strokeRect(h.x - 45, 278, 90, 28);
+      ctx.shadowBlur = 0; ctx.fillStyle = h.color; ctx.font = '900 14px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillText(h.label, h.x, 298);
+      ctx.fillStyle = '#302747'; ctx.fillRect(h.x - 4, 306, 8, 94);
+    } else if (h.kind === 'wall') {
+      ctx.fillStyle = '#202038'; ctx.fillRect(h.x - 7, 274, 14, 130);
+      ctx.strokeStyle = h.color; ctx.lineWidth = 3; ctx.shadowColor = h.color; ctx.shadowBlur = 18; ctx.strokeRect(h.x - 31, 295, 62, 5);
+      ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(255,255,255,.24)'; ctx.lineWidth = 1; ctx.strokeRect(h.x - 28, 304, 56, 82);
+    } else {
+      ctx.fillStyle = '#3a2532'; ctx.fillRect(h.x - 39, 356, 78, 14);
+      ctx.fillStyle = '#9a5c45'; ctx.fillRect(h.x - 34, 370, 8, 35); ctx.fillRect(h.x + 26, 370, 8, 35);
+      ctx.strokeStyle = h.color; ctx.lineWidth = 2; ctx.shadowColor = h.color; ctx.shadowBlur = 12; ctx.strokeRect(h.x - 39, 356, 78, 14);
+      ctx.shadowBlur = 0; ctx.fillStyle = h.color; ctx.font = '800 11px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillText(h.label, h.x, 350);
+    }
+    ctx.restore();
+  }
+}
+function drawBackground() {
+  const Zc = VIEW.k * VIEW.dpr, cw = cv.width, ch = cv.height;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#1e1448'; ctx.fillRect(0, 0, cw, ch);
+  for (const L of BG) {
+    const sy0 = G.camY, sy1 = Math.min(G.camY + VIEW.vh, L.h); if (sy1 <= sy0) continue;
+    const sxw = Math.min(VIEW.vw, L.w - 1), sx = clamp(G.camX * L.par, 0, L.w - sxw);
+    ctx.drawImage(L.cv, sx * L.sc, sy0 * L.sc, sxw * L.sc, (sy1 - sy0) * L.sc, 0, 0, sxw * Zc, (sy1 - sy0) * Zc);
+  }
+  const below = (540 - G.camY) * Zc;                         // extend the road downward on tall (portrait) views
+  if (below < ch) { ctx.fillStyle = '#201c2c'; ctx.fillRect(0, below - 1, cw, ch - below + 1); }
+}
+
+/* ---------------------------------------------------------- 6. fighters */
+/* Player wears picker AKP (white tank, blue skirt, red boots, brown hair).
+   Opponents use the picker's RIVAL palette so they stay distinguishable, with the same 3A/D1/pony/Clean Cel look. */
+const OUTFITS = {
+  player: Object.assign({}, BASE_OUT, AKP),
+  e1: Object.assign({}, BASE_OUT, RIVAL),
+  e2: Object.assign({}, BASE_OUT, RIVAL),
+  e3: Object.assign({}, BASE_OUT, RIVAL),
+};
+
+let T = 0;                               // game clock (seconds)
+const G = { camX: 0, camY: 0, hitstop: 0, shake: 0, hits: 0, kos: 0, paused: false, cb: { p: 0, e: 0 }, cbT: { p: 0, e: 0 }, time: 60, lock: true, slowT: 0, lineup: false,
+            rs: { state: 'intro', t: 0, pw: 0, ew: 0, rnd: 1, oi: 0, w: 'p' } };
+const fighters = [];
+const particles = [], popups = [];
+
+function applyCostume(c, costume) {
+  c.costume = costume;
+  c.costumeIndex = DOA_COSTUMES.indexOf(costume);
+  c.style = DOA_STYLES[costume.name] || DOA_STYLES.KASUMI;
+  c.personality = c.style.ai;
+  c.outfit = costume.outfit;
+  c.hi = costume.hi;
+  c.fi = costume.fi;
+  c.st = { ...STYLE_3A, D: { ...STYLE_3A.D }, B: { ...STYLE_3A.B }, Y: { ...STYLE_3A.Y, ...costume.Y } };
+}
+function makeFighter(name, outfit, x, isPlayer, hp, costume) {
+  const c = {
+    name, outfit, isPlayer, x, y: GROUND_Y, z: 0, vx: 0, vz: 0, face: 1, S: 1,
+    st: STYLE_3A, fi: 0, hi: 0,
+    hp, maxHp: hp, shownHp: hp, state: 'idle', stateT: 0, atk: null, hit: null, combo: 0, comboWin: 0,
+    pose: Object.assign({}, IDLE), walkPh: 0, alpha: 1, invuln: 0, expr: 'normal', airKick: false,
+    seed: Math.random() * 10, hairOn: true, rag: null, testRag: false, joints: null,
+    cool: rnd(.8, 1.8), standoff: rnd(60, 74), side: 1, spd: rnd(90, 110), kicker: false, dead: false, hurtFx: 0,
+    hair: makeChain(PONY_N), hair2: makeChain(PONY_N), sash: null, jig: makeJig(), juggle: 0, guardT: 0, react: 0,
+  };
+  if (costume) applyCostume(c, costume);
+  c.joints = solveFK(c); updateJig(c, 1 / 60); resetJig(c); updateJig(c, 1 / 60);
+  return c;
+}
+
+let playerCostumeIndex = 1;
+const P = makeFighter('YOU', OUTFITS.player, 760, true, 200, DOA_COSTUMES[playerCostumeIndex]);
+const E = [
+  makeFighter('RIN',  OUTFITS.e1, 1080, false, 200, DOA_COSTUMES[0]),
+  makeFighter('MEI',  OUTFITS.e2, 420,  false, 120,  DOA_COSTUMES[2]),
+  makeFighter('NOVA', OUTFITS.e3, 1330, false, 200, DOA_COSTUMES[3]),
+];
+E.forEach((e, i) => { e.face = i === 1 ? 1 : -1; e.standoff = [66, 70, 84][i]; e.kicker = i === 2; e.moves = EMOVESETS[e.name]; e.spd = rnd(125, 145); });
+let O = E[0];                              // current opponent (1v1)
+fighters.push(P, O);
+function cyclePlayerCostume() {
+  playerCostumeIndex = (playerCostumeIndex + 1) % DOA_COSTUMES.length;
+  applyCostume(P, DOA_COSTUMES[playerCostumeIndex]);
+  for (const enemy of E) {
+    const next = ((enemy.costumeIndex < 0 ? 0 : enemy.costumeIndex) + 1) % DOA_COSTUMES.length;
+    applyCostume(enemy, DOA_COSTUMES[next]);
+  }
+}
+
+/* ---- effects ---- */
+function spark(x, y, dir, n, power, col) {
+  for (let i = 0; i < n; i++) {
+    const a = rnd(-1.3, 1.3), sp = rnd(.4, 1) * power;
+    particles.push({ t: 'line', x, y, vx: Math.cos(a) * dir * sp + dir * power * .3, vy: Math.sin(a) * sp - 40, life: rnd(.18, .38), max: .38,
+      col: col || (Math.random() < .5 ? '#fff6b0' : '#ffb24a'), w: rnd(1.6, 3.2) });
+  }
+  particles.push({ t: 'star', x, y, life: .14, max: .14, r: power * .09 + 14, col: '#fff' });
+  particles.push({ t: 'ring', x, y, life: .2, max: .2, r: power * .03 + 8, col: '#ffe9a0' });
+}
+function dust(x, y, k) {
+  for (let i = 0; i < 5; i++) particles.push({ t: 'puff', x: x + rnd(-10, 10), y: y - 2, vx: rnd(-50, 50) * (1 + k), vy: rnd(-30, -8), life: rnd(.3, .55), max: .55, r: rnd(5, 9) * (.6 + k) });
+}
+function popup() {}   // in-combat text (move names, BLOCK, STAGGER...) removed
+
+/* ---- combat ---- */
+function startAttack(c, key) {
+  c.atk = ATK[key]; c.atkKey = key; c.state = 'attack'; c.stateT = 0; c.hit = new Set(); c.lunged = false; c.hopPh = 0; c.winIdx = -1;
+  if (c.atk.evade) c.invuln = Math.max(c.invuln, c.atk.evade);          // slip / dodge frames
+}
+function canBeHit(t) {
+  if (t.state === 'ragdoll') return !t.dead && t.rag && t.rag.t > .12 && t.rag.t < 1.3 && (t.rag.rh || 0) < 3 && t.alpha > .9;
+  return t.state !== 'getup' && t.invuln <= 0 && t.alpha > .9;
+}
+function ragHit(src, t, a, dir, sd) {                    // keep hitting a flying ragdoll: re-launch every joint
+  const r = t.rag; r.rh = (r.rh || 0) + 1; r.t = Math.min(r.t, .4);
+  t.hp = Math.max(0, t.hp - Math.max(1, Math.round(a.dmg * .6)));
+  const vx = dir * (a.kb * .9 + 160), vy = -(a.pop ? 640 : 380);
+  r.pts.forEach((p, i) => { p.px = p.x - vx * R_VEL[i] * RH + rnd(-.8, .8); p.py = p.y - vy * (i === 2 ? 1.1 : 1) * RH; });
+  const pl = r.pts[0]; spark(pl.x + dir * 6, pl.y, dir, 18, 560);
+  popup(r.rh > 1 ? 'RAGDOLL x' + r.rh : 'RAGDOLL JUGGLE', pl.x, pl.y - 60, '#ffb0d0', 18);
+  G.hitstop = Math.max(G.hitstop, .08); G.shake = Math.max(G.shake, 8);
+  G.cb[sd] = G.cbT[sd] > 0 ? G.cb[sd] + 1 : 1; G.cbT[sd] = 1.4; if (src.isPlayer) G.hits++;
+  if (t.hp <= 0) { t.dead = true; popup('RAGDOLL KO!', pl.x, pl.y - 90, '#ffd23a', 26); G.slowT = 1.0; }
+}
+
+function checkHits(c, force) {
+  const a = c.atk, tm = c.stateT; let m = 1;
+  if (!force) {                                       // moves may have several hit windows (win), each can hit again
+    const Wn = a.win || [[a.hit[0], a.hit[1], 1]]; let wi = -1;
+    for (let i = 0; i < Wn.length; i++) if (tm >= Wn[i][0] && tm <= Wn[i][1]) { wi = i; break; }
+    if (wi < 0) return;
+    if (c.winIdx !== wi) { c.winIdx = wi; c.hit = new Set(); }
+    m = Wn[wi][2] || 1;
+  }
+  const am = m === 1 ? a : Object.assign({}, a, { dmg: Math.round(a.dmg * m), kb: a.kb * m, stun: a.stun * Math.min(m, 1.3) });
+  for (const t of fighters) {
+    if (t === c || t.isPlayer === c.isPlayer || c.hit.has(t) || !canBeHit(t) || (t.state === 'ragdoll' && !c.isPlayer)) continue;
+    const dx = (t.x - c.x) * c.face;
+    if (dx > -14 && dx < a.reach * c.S && Math.abs(t.z - c.z) < (t.juggle > 0 || t.z > 6 ? 130 : 70)) { c.hit.add(t); applyHit(c, t, am); }
+  }
+}
+function doaPre(src, t, a) {                      // DOA counter hit: hit an opponent mid-attack = more damage, long stun
+  if (t.state === 'attack' && t.atk && !a.throw && !t.atk.throw && t.atk !== ATK.holdCounter && t.stateT > .02) {
+    a = Object.assign({}, a, { dmg: Math.round(a.dmg * 1.35), stun: a.stun * 1.4 + .15, kb: a.kb * 1.15, hs: a.hs + .06, shake: a.shake + 3, cnt: true, strong: true });
+    popup('COUNTER HIT!', t.x, t.y - 190, '#ff7a3a', 22); G.slowT = Math.max(G.slowT, .16);
+  }
+  return a;
+}
+function doaFx(src, t, a, launch) {               // white-hot flash, shockwave, speed sparks, camera punch-in
+  const J = t.joints, p = lp(J.neck, J.pelvis, .3), dir = src.face, big = a.strong || a.finisher || a.cnt;
+  particles.push({ t: 'flash', x: p.x + dir * 6, y: p.y, life: .16, max: .16, r: big ? 74 : 48, col: a.cnt ? '255,150,60' : '190,230,255' });
+  particles.push({ t: 'ring', x: p.x, y: p.y, life: .28, max: .28, r: big ? 36 : 20, col: a.cnt ? '#ff9a4a' : '#bfe6ff' });
+  for (let i = 0; i < (big ? 10 : 5); i++) particles.push({ t: 'line', x: p.x, y: p.y, vx: dir * rnd(300, 900), vy: rnd(-260, 120), life: .22, max: .3, col: '#e8f6ff', w: rnd(1, 2.4) });
+  G.zoom = Math.max(G.zoom || 0, launch ? .09 : big ? .055 : .03); G.zfx = p.x; G.zfy = p.y;
+}
+function applyHit(src, t, a) {
+  a = doaPre(src, t, a);
+  const style = src.style || DOA_STYLES.KASUMI;
+  a = Object.assign({}, a, {
+    dmg: Math.max(1, Math.round(a.dmg * style.damage)),
+    kb: a.kb * style.knockback,
+    stun: a.stun * style.stun,
+    pop: a.pop ? a.pop * style.launch : a.pop,
+  });
+  const dir = src.face, sd = src.isPlayer ? 'p' : 'e';
+  if (t.state === 'ragdoll') { ragHit(src, t, a, dir, sd); return; }
+  if (a.throw) {                                                   // throws beat guard + hold, but a striking opponent stuffs them
+    if (t.state === 'attack') { popup('STUFFED!', src.x, src.y - 150, '#9be7ff', 16); src.vx = -dir * 140; return; }
+    t.hp = Math.max(0, t.hp - a.dmg); t.dead = t.hp <= 0; t.x = src.x + dir * 14;
+    startRagdoll(t, -dir, 330, 700);                               // over the shoulder, lands behind the thrower
+    popup('THROW!', src.x, src.y - 170, '#ffd23a', 24); G.hitstop = Math.max(G.hitstop, .12); G.shake = Math.max(G.shake, 12);
+    G.cb[sd] = G.cbT[sd] > 0 ? G.cb[sd] + 1 : 1; G.cbT[sd] = 1.4; if (src.isPlayer) G.hits++;
+    if (t.dead) { popup('KO!', t.x, src.y - 200, '#ffd23a', 26); G.slowT = 1.0; }
+    return;
+  }
+  if (t.state === 'hold' && t.stateT < .36 && t.face === -dir && !!t.holdLow === (a.hl === 'low')) {   // correct hold: counter
+    src.hp = Math.max(0, src.hp - (12 + Math.round(a.dmg * 1.2))); src.dead = src.hp <= 0;
+    startRagdoll(src, t.face, 460, 500); startAttack(t, 'holdCounter'); t.invuln = .4; t.vx = 0;
+    const hs_ = src.isPlayer ? 'p' : 'e', ht_ = t.isPlayer ? 'p' : 'e'; G.cb[ht_] = G.cbT[ht_] > 0 ? G.cb[ht_] + 1 : 1; G.cbT[ht_] = 1.4;
+    popup(a.hl === 'low' ? 'LOW HOLD!' : 'HOLD!', t.x, t.y - 170, '#7affd0', 26); spark(src.x, src.y - 60, dir, 22, 620, '#9bffe0');
+    G.hitstop = Math.max(G.hitstop, .2); G.shake = Math.max(G.shake, 12); if (src.dead) G.slowT = 1.0;
+    return;
+  }
+  if ((t.state === 'guard' || t.state === 'hold') && t.face === -dir) {                 // blocked
+    if (!(a.strong || a.finisher)) {
+      t.hp = Math.max(1, t.hp - Math.round(a.dmg * .12)); t.vx = dir * a.kb * .6; src.vx = -dir * 90;
+      const Jg = t.joints, hg = lp(Jg.neck, Jg.pelvis, .2);
+      spark(hg.x + dir * 12, hg.y, dir, 6, 240, '#9be7ff'); popup('BLOCK', t.x, t.y - 150, '#9be7ff', 16);
+      G.hitstop = Math.max(G.hitstop, a.hs * .6); jigKick(t, dir * 160, -60, 1);
+      return;
+    }
+    a = Object.assign({}, a, { dmg: Math.round(a.dmg * .6), finisher: false, pop: 0 });   // guard break
+    popup('GUARD BREAK', t.x, t.y - 150, '#ffb86a', 18);
+  }
+  const air = t.z > 6 || t.vz > 0;
+  t.juggle = air ? (t.juggle || 0) + 1 : 0;
+  const dm = air ? Math.max(.4, 1 - .1 * t.juggle) : 1;                 // juggle damage scaling
+  t.hp = Math.max(0, t.hp - Math.max(1, Math.round(a.dmg * dm)));
+  t.hurtFx = .2;
+  const J = t.joints, hp = lp(J.neck, J.pelvis, a.finisher ? .45 : .25), big = a.strong || a.finisher;
+  spark(hp.x + dir * 6, hp.y, dir, big ? 22 : 13, big ? 640 : 440);
+  G.hitstop = Math.max(G.hitstop, a.hs); G.shake = Math.max(G.shake, a.shake);
+  G.cb[sd] = G.cbT[sd] > 0 ? G.cb[sd] + 1 : 1; G.cbT[sd] = 1.4;
+  if (src.isPlayer) G.hits++;
+  jigKick(t, dir * (big ? 460 : 280), -150, 1);
+  const lowHp = t.hp <= t.maxHp * .4;
+  const kd = !air && a.rx === 'knockdown';
+  const launch = t.hp <= 0 || kd || (a.finisher && (lowHp || air)) || src.airKick || (air && t.juggle >= 4);
+  if (launch) {
+    t.dead = t.hp <= 0;
+    const pow = a.kb * (t.dead ? .9 : .75) + (src.airKick ? 90 : 0) + (air ? 60 : 0);
+    startRagdoll(t, dir, kd && !t.dead ? a.kb * .5 + 120 : pow, kd && !t.dead ? 180 + a.kb * .2 : 330 + a.kb * .45); t.juggle = 0;
+    if (t.dead) { popup(air ? 'JUGGLE KO!' : 'RAGDOLL KO!', t.x, t.y - 170, '#ffd23a', 26); G.slowT = 1.0; }
+    else if (air) popup('SMASH!', t.x, t.y - 170, '#ffd23a', 22);
+    else if (kd) popup('KNOCKDOWN!', t.x, t.y - 170, '#ffb86a', 20);
+    G.shake = Math.max(G.shake, 12); G.hitstop = Math.max(G.hitstop, .14);
+  } else {
+    t.state = 'hurt'; t.stateT = 0; t.atk = null; t.face = -dir; t.guardT = 0;
+    if (a.pop) {                                                         // launcher
+      t.vz = a.pop * (air ? Math.max(.55, 1 - t.juggle * .12) : 1); t.vx = dir * a.kb * .3; t.stun = 1.6;
+      popup(air ? 'JUGGLE ' + t.juggle : 'LAUNCH!', t.x, t.y - 170, '#ffb0d0', 18);
+    } else if (air) {                                                    // keep them floating
+      t.vz = Math.max(170, 360 - t.juggle * 45); t.vx = dir * a.kb * .3; t.stun = 1.6;
+      if (t.juggle >= 2) popup('JUGGLE ' + t.juggle, t.x, t.y - 170, '#ffb0d0', 16);
+    } else {
+      const rx = a.rx || (a.hl === 'high' ? 'high' : a.hl === 'low' ? 'low' : 'mid');
+      t.rx = rx; t.hdir = dir;
+      if (rx === 'stagger') { t.stun = a.stun + .55; t.vx = dir * a.kb * .5; popup('STAGGER', t.x, t.y - 170, '#ffe36a', 16); }
+      else if (rx === 'low') { t.stun = a.stun; t.vx = dir * a.kb * .45; }
+      else if (rx === 'high') { t.stun = a.stun * .9; t.vx = dir * a.kb * .8; }
+      else { t.stun = a.stun; t.vx = dir * a.kb; t.vz = a.strong ? 160 : t.vz; }
+    }
+    if (air) t.rx = 'air';
+    if (!t.isPlayer) t.cool = Math.max(t.cool, rnd(.35, .8));
+  }
+  if (!launch) t.invuln = .06;
+  doaFx(src, t, a, launch);
+}
+function startRagdoll(c, dir, power, up) {
+  c.joints = solveFK0(c);
+  const portraitScale = VIEW.portrait ? .72 : 1;
+  c.rag = makeRagdoll(c, dir, power * portraitScale, up * (VIEW.portrait ? .84 : 1)); c.rag.dustCd = 0;
+  c.hazardHits = new Set();
+  c.state = 'ragdoll'; c.stateT = 0; c.atk = null; c.vx = 0; c.vz = 0; c.z = 0; c.airKick = false;
+  jigKick(c, dir * power * .7, -power * .5, 1.2);
+}
+function checkStageHazards(c) {
+  if (c.state !== 'ragdoll' || !c.rag || c.rag.t < .12) return;
+  const p = c.rag.pts[0], hits = c.hazardHits || (c.hazardHits = new Set());
+  for (const h of STAGE_HAZARDS) {
+    const radius = VIEW.portrait ? h.width * .28 : h.width * .5;
+    if (hits.has(h.id) || Math.abs(p.x - h.x) > radius) continue;
+    hits.add(h.id);
+    const dir = p.x < h.x ? -1 : 1;
+    if (!c.dead) { c.hp = Math.max(0, c.hp - (VIEW.portrait ? Math.max(2, Math.round(h.damage * .55)) : h.damage)); if (c.hp <= 0) c.dead = true; }
+    if (!VIEW.portrait) c.rag.pts.forEach((q, i) => { q.px -= dir * 180 * R_VEL[i]; q.py += 250 * (i === 2 ? 1.15 : 1) * RH; });
+    spark(p.x, p.y - 24, dir, 20, 560, h.color);
+    popup(h.label + ' IMPACT', p.x, p.y - 100, h.color, 18);
+    G.shake = Math.max(G.shake, 10); G.hitstop = Math.max(G.hitstop, .08); G.slowT = Math.max(G.slowT, .12);
+    if (c.dead) popup('HAZARD KO!', p.x, p.y - 145, '#ffd23a', 24);
+  }
+}
+function solveFK0(c) { return c.state === 'ragdoll' && c.rag ? ragJoints(c.rag) : solveFK(c); }
+
+/* ---- player control ---- */
+const input = { left: 0, right: 0, up: 0, down: 0, guard: 0 };
+const buf = { punch: -9, kick: -9, jump: -9, hold: -9, throw: -9 };
+const want = n => (T - buf[n]) < .26;
+const fwd = c => c.face > 0 ? input.right : input.left, back = c => c.face > 0 ? input.left : input.right;
+const eat  = n => { buf[n] = -9; };
+
+// extended moves. Keyboard: 1-6 punches, 7 8 9 0 - = kicks, U / I cycle punches / kicks,
+// Down(S) + J = body blow, Down(S) + K = sweep.  Touch: P+ / K+ buttons cycle.
+const MOVES_P = ['uppercut', 'overhand', 'bodyBlow', 'palm', 'elbow', 'superPunch'];
+const MOVES_K = ['teep', 'roundhouse', 'axeKick', 'sweep', 'rearKick', 'stomp'];
+// set B: the 12 new moves. Keyboard: Shift+1..6 punches, Shift+7 8 9 0 - = kicks, O / P cycle punches / kicks.
+const MOVES_P2 = ['flurry', 'lungeStraight', 'doubleHammer', 'risingDragon', 'spinBackhand', 'weaveCounter'];
+const MOVES_K2 = ['snapKick', 'twinKick', 'skyRiser', 'flyingKnee', 'dropKick', 'backstepKick'];
+const MV_B = {}; MOVES_P.concat(MOVES_K).forEach((k, i) => MV_B[k] = MOVES_P2.concat(MOVES_K2)[i]);
+const MOVE_NAME = { flurry:'FLURRY', lungeStraight:'LUNGE STRAIGHT', doubleHammer:'DOUBLE HAMMER', risingDragon:'RISING DRAGON', spinBackhand:'SPIN BACKHAND', weaveCounter:'WEAVE COUNTER',
+                    snapKick:'SNAP KICK', twinKick:'TWIN KICK', skyRiser:'SKY RISER', flyingKnee:'FLYING KNEE', dropKick:'DROP KICK', backstepKick:'BACKSTEP KICK', uppercut:'UPPERCUT', overhand:'OVERHAND', bodyBlow:'BODY BLOW', palm:'DOUBLE PALM', elbow:'ELBOW SMASH', superPunch:'SUPERMAN PUNCH',
+                    teep:'TEEP', roundhouse:'HIGH ROUNDHOUSE', axeKick:'AXE KICK', sweep:'LOW SWEEP', rearKick:'REAR KICK', stomp:'STOMP KICK' };
+const NO_CANCEL = new Set(['kick', 'hook', 'uppercut', 'overhand', 'palm', 'superPunch', 'teep', 'roundhouse', 'axeKick', 'sweep', 'rearKick',
+                           'flurry', 'lungeStraight', 'doubleHammer', 'risingDragon', 'spinBackhand', 'twinKick', 'skyRiser', 'flyingKnee', 'dropKick', 'backstepKick']);
+const spc = { key: null, t: -9, ip: 0, ik: 0, ip2: 0, ik2: 0 };
+const pickSpecial = () => (spc.key && (T - spc.t) < .2) ? spc.key : null;
+function launchSpecial(c) {
+  const k = spc.key; spc.key = null;
+  startAttack(c, k); c.combo = 0;
+  popup(MOVE_NAME[k], c.x, c.y - 170, '#ffb0d0', 18);
+}
+function lightPunch(c) {
+  if (input.down) { startAttack(c, 'uppercut'); c.combo = 0; return; }       // S + J: launcher
+  if (fwd(c)) { startAttack(c, 'palm'); c.combo = 0; return; }              // forward + J: stagger palm
+  const seq = ['jab', 'cross', 'hook'];                                      // J J J: 3rd hit launches
+  if (c.comboWin <= 0 && c.state !== 'attack') c.combo = 0;
+  startAttack(c, seq[c.combo % 3]); c.combo = (c.combo + 1) % 3;
+}
+function lightKick(c) {
+  if (input.down) { startAttack(c, 'skyRiser'); c.combo = 0; return; }       // S + K: launcher
+  if (back(c)) { startAttack(c, 'sweep'); c.combo = 0; return; }             // back + K: low sweep, knocks down
+  if (fwd(c)) { startAttack(c, 'rearKick'); c.combo = 0; return; }           // forward + K: stagger kick
+  const chain = c.state === 'attack' || c.comboWin > 0;                      // K inside a combo = finisher
+  startAttack(c, chain ? 'kick' : 'snapKick'); c.combo = 0;
+}
+function updatePlayer(c, dt) {
+  const ix = input.right - input.left;
+  const canAct = c.state === 'idle' || c.state === 'walk' || c.state === 'guard';
+  if (canAct || c.state === 'air') {
+    const sp = (c.state === 'air' ? 220 : c.state === 'guard' ? 90 : 250) * (c.style?.speed || 1);
+    if (c.dashT > 0) { c.dashT -= dt; c.vx = c.dashV; } else c.vx = lerp(c.vx, ix * sp, 1 - Math.exp(-dt * 22));
+  }
+  if (canAct) c.face = O.x >= c.x ? 1 : -1;                                  // always face the opponent
+  if (canAct && dashReq) { const fw = dashReq === (c.face > 0 ? 'right' : 'left'); c.dashT = .17; c.dashV = (dashReq === 'right' ? 1 : -1) * (fw ? 600 : 520); if (!fw) c.invuln = Math.max(c.invuln, .12); dust(c.x, c.y, .6); }
+  dashReq = null;
+  if (canAct) {
+    if (want('jump')) { eat('jump'); c.vz = 640; c.state = 'air'; c.stateT = 0; c.airKick = false; }
+    else if (want('hold') && !(c.holdCd > 0)) { eat('hold'); c.state = 'hold'; c.stateT = 0; c.holdLow = !!input.down; c.holdCd = .8; c.vx = 0; }
+    else if (want('throw')) { eat('throw'); startAttack(c, 'throwA'); c.combo = 0; }
+    else if (pickSpecial()) launchSpecial(c);
+    else if (want('kick')) { eat('kick'); lightKick(c); }
+    else if (want('punch')) { eat('punch'); lightPunch(c); }
+    else if (input.guard) c.state = 'guard';
+    else c.state = Math.abs(ix) > 0 ? 'walk' : 'idle';
+  }
+  if (c.state === 'air' && want('kick') && !c.airKick) { eat('kick'); c.airKick = true; c.atk = ATK.kick; c.hit = new Set(); c.stateT = 0; }
+  if (c.state === 'attack') {
+    const A_ = c.atk, onHit = c.hit && c.hit.size > 0 && c.stateT > A_.hit[0] + .03 && !A_.finisher && !A_.throw;
+    if (onHit || (c.stateT > A_.hit[1] && !NO_CANCEL.has(c.atkKey))) {   // hit-confirm cancel: any connected move flows into the next
+      if (pickSpecial()) launchSpecial(c);
+      else if (want('punch')) { eat('punch'); lightPunch(c); }
+      else if (want('kick')) { eat('kick'); lightKick(c); }
+    }
+  }
+}
+
+/* ---- enemy AI (X axis only): aggressive, reads your attacks and sometimes guards ---- */
+function updateEnemyAI(c, dt) {
+  c.cool -= dt; c.react -= dt;
+  const p = P, face = p.x > c.x ? 1 : -1;
+  const ai = c.personality || 'balanced', style = c.style || DOA_STYLES.KASUMI;
+  if (c.state === 'guard') {
+    c.guardT -= dt; c.face = face; c.vx = 0;
+    if (c.guardT <= 0) { c.state = 'idle'; c.cool = Math.min(c.cool, .15); }   // counter right after a guard
+    return;
+  }
+  if (c.state !== 'idle' && c.state !== 'walk') return;
+  c.face = face;
+  if (p.state === 'ragdoll') { c.vx = 0; c.state = 'idle'; return; }
+  const dist = Math.abs(p.x - c.x);
+  if (ai === 'evasive' && p.state === 'attack' && dist < 150 && c.react <= 0) {
+    c.react = .55; c.vx = -face * c.spd * style.speed * 1.35; c.state = 'walk'; return;
+  }
+  if (p.state === 'attack' && p.stateT < .12 && dist < 130 && c.react <= 0) {
+    c.react = .7;
+    const rr = Math.random();
+    const holdChance = ai === 'counter' ? .34 : ai === 'defensive' ? .26 : .2;
+    const guardChance = ai === 'defensive' ? .72 : ai === 'counter' ? .58 : ai === 'aggressive' ? .34 : .5;
+    if (rr < holdChance && !(c.holdCd > 0)) { c.state = 'hold'; c.stateT = 0; c.holdLow = p.atk && p.atk.hl === 'low' ? Math.random() < .6 : Math.random() < .1; c.holdCd = .9; c.vx = 0; return; }
+    if (rr < holdChance + guardChance) { c.state = 'guard'; c.guardT = rnd(.35, .7); c.vx = 0; return; }
+  }
+  c.side = -face;
+  const preferredGap = ai === 'grappler' ? 48 : ai === 'defensive' ? 82 : ai === 'aggressive' ? 56 : c.standoff;
+  const tx = p.x + c.side * preferredGap, dx = tx - c.x;
+  c.vx = Math.abs(dx) < 10 ? 0 : sgn(dx) * c.spd * style.speed;
+  c.state = c.vx ? 'walk' : 'idle';
+  if (c.cool <= 0) {
+    const set = c.moves || [{ k: c.kicker ? 'eKick' : 'eJab', r: [0, c.kicker ? 98 : 78], w: 1 }];
+    const ok = set.filter(m => dist >= m.r[0] && dist <= m.r[1]);
+    if (ok.length) {
+      const WT = m => m.w
+        * (m.k === 'eThrow' && p.state === 'guard' ? 5 : 1)
+        * (m.k === 'eThrow' && ai === 'grappler' ? 3.2 : 1)
+        * (m.k === 'eThrow' && ai === 'aggressive' ? 1.5 : 1)
+        * (m.k === 'eJab' && ai === 'aggressive' ? 1.5 : 1);
+      let roll = Math.random() * ok.reduce((s, m) => s + WT(m), 0), pick = ok[0];
+      for (const m of ok) { roll -= WT(m); if (roll <= 0) { pick = m; break; } }
+      c.vx = 0; startAttack(c, pick.k); c.cool = rnd(.45, 1.1) * (pick.c || 1);
+    }
+  }
+}
+
+/* ---- per-fighter update ---- */
+function updateFighter(c, dt) {
+  c.stateT += dt; c.holdCd = Math.max(0, (c.holdCd || 0) - dt); c.invuln = Math.max(0, c.invuln - dt); c.hurtFx = Math.max(0, c.hurtFx - dt);
+  if (c.comboWin > 0) c.comboWin -= dt;
+  c.shownHp += (c.hp - c.shownHp) * (1 - Math.exp(-dt * 6));
+  c.S = 1; c.y = GROUND_Y;
+
+  if (c.state !== 'ragdoll') {
+    if (G.lock) {
+      if (c.state === 'idle' || c.state === 'walk' || c.state === 'guard') { c.state = 'idle'; c.vx = 0; if (!G.lineup) { const foe = c.isPlayer ? O : P; c.face = foe.x >= c.x ? 1 : -1; } }
+    } else if (c.isPlayer) updatePlayer(c, dt); else updateEnemyAI(c, dt);
+  }
+
+  switch (c.state) {
+    case 'idle': case 'walk': {
+      c.vx = (c.isPlayer ? c.vx : c.vx);
+      if (c.state === 'walk') c.walkPh += dt * (Math.abs(c.vx) / 215) * 10.5;
+      break;
+    }
+    case 'guard': break;
+    case 'hold': c.vx = 0; if (c.stateT >= .42) { c.state = (c.isPlayer && input.guard) ? 'guard' : 'idle'; c.stateT = 0; } break;
+    case 'attack': {
+      const a = c.atk;
+      const lt = a.lt !== undefined ? a.lt : a.hit[0] - .02;
+      if (!c.lunged && c.stateT >= lt) { c.lunged = true; c.vx = c.face * a.lunge; }
+      if (a.hop) {                                           // airborne attack: own little jump arc
+        if (!c.hopPh && c.stateT >= a.hopAt) { c.hopPh = 1; c.vz = a.hop; }
+        if (c.hopPh === 1) {
+          c.vz -= (a.g || 1600) * dt; c.z += c.vz * dt;
+          if (c.z <= 0 && c.vz < 0) { c.z = 0; c.vz = 0; c.hopPh = 2; dust(c.x, c.y, .4); jigKick(c, 0, 700, 1); }
+        }
+      }
+      c.vx *= Math.exp(-dt * (a.hop && c.hopPh !== 2 ? 2.5 : 9));
+      checkHits(c);
+      if (c.stateT >= a.dur) { c.state = 'idle'; c.stateT = 0; c.atk = null; c.z = 0; c.vz = 0; c.comboWin = c.isPlayer ? .45 : 0; }
+      break;
+    }
+    case 'air': {
+      c.vz -= 2200 * dt; c.z += c.vz * dt;
+      if (c.airKick && c.stateT > .04) checkHits(c, true);   // flying kick: active until landing
+      if (c.z <= 0) { c.z = 0; c.vz = 0; c.state = 'idle'; c.stateT = 0; c.airKick = false; c.atk = null; c.vx *= .3; dust(c.x, c.y, .3); jigKick(c, 0, 760, 1); }
+      break;
+    }
+    case 'hurt': {
+      const wasAir = c.z > 0 || c.vz > 0;
+      c.vx *= Math.exp(-dt * (wasAir ? 2.5 : 6));
+      if (c.rx === 'stagger' && !wasAir) c.vx = (c.hdir || 1) * 120 * clamp(1 - c.stateT / c.stun, 0, 1);   // stumble backwards
+      if (wasAir) {
+        c.vz -= 1600 * dt; c.z += c.vz * dt;
+        if (c.z <= 0) { c.z = 0; c.vz = 0; c.juggle = 0; c.stun = Math.min(c.stun, c.stateT + .3); dust(c.x, c.y, .3); jigKick(c, 0, 600, 1); }
+      }
+      if (c.stateT >= c.stun && c.z <= 0 && c.vz <= 0) { c.state = 'idle'; c.stateT = 0; c.z = 0; c.vz = 0; c.juggle = 0; }
+      break;
+    }
+    case 'getup': {
+      c.vx = 0;
+      if (c.stateT >= .55) { c.state = 'idle'; c.stateT = 0; }
+      break;
+    }
+    case 'ragdoll': {
+      const r = c.rag; r.t += dt; r.dustCd = Math.max(0, (r.dustCd || 0) - dt);
+      r.acc += Math.min(dt, 1 / 30);
+      while (r.acc >= RH) { stepRagdoll(r, RH); r.acc -= RH; }
+      c.x = clamp(r.pts[0].x, 20, WORLD_W - 20);
+      if (!c.dead && r.t > 1.5) recoverFighter(c);
+      break;
+    }
+  }
+
+  // integrate position (not while ragdolled: ragdoll owns position)
+  if (c.state !== 'ragdoll') {
+    c.x = clamp(c.x + c.vx * dt, X_MIN, X_MAX);
+    // target pose
+    let tgt, rate = 16;
+    switch (c.state) {
+      case 'guard': tgt = POSE_GUARD; rate = 26; break;
+      case 'hold': tgt = c.holdLow ? POSE_HOLDLOW : POSE_HOLD; rate = 45; break;
+      case 'walk': tgt = walkPose(c.walkPh); rate = 18; break;
+      case 'attack': tgt = sampleKeys(c.atk.keys, c.stateT); rate = 45; break;
+      case 'air': tgt = c.airKick ? POSE_AIRKICK : POSE_JUMP; rate = 22; break;
+      case 'hurt': {
+        tgt = hurtPose(c);
+        const w = Math.exp(-c.stateT * 6) * .08 * Math.sin(c.stateT * 38); tgt = Object.assign({}, tgt, { lean: tgt.lean + w });
+        rate = 40; break;
+      }
+      case 'getup': tgt = lerpPose(POSE_CROUCH, IDLE, ease(clamp(c.stateT / .55, 0, 1))); rate = 30; break;
+      case 'victory': tgt = mk({ ...POSE_VICTORY, lean: POSE_VICTORY.lean + Math.sin(T * 5 + c.seed) * .025 }); rate = 10; break;
+      default: {                               // idle: breathing + guard bounce (or a clear-silhouette show pose in lineup)
+        const base = G.lineup ? POSE_SHOW : IDLE;
+        const b = Math.sin(T * 4 + c.seed);
+        tgt = mk({ hx: base.hx, lean: base.lean + b * .015, head: base.head + b * .015,
+          aF1: base.aF1 + b * .04, aF2: base.aF2, aB1: base.aB1 + b * .04, aB2: base.aB2,
+          lF1: base.lF1, lF2: base.lF2 + (b * .5 + .5) * .06, lB1: base.lB1, lB2: base.lB2 + (b * .5 + .5) * .06 });
+      }
+    }
+    const k = 1 - Math.exp(-dt * rate);
+    c.pose = lerpPose(c.pose, tgt, k); c.pose.bFront = tgt.bFront;
+    c.joints = solveFK(c);
+  } else {
+    c.joints = ragJoints(c.rag);
+    // keep c.y's scale consistent for ragdolls; floor already set at creation
+  }
+
+  // facial expression
+  c.expr = c.state === 'ragdoll' ? (c.rag.t < .45 ? 'hurt' : 'ko')
+         : c.state === 'hurt' ? 'hurt' : c.state === 'attack' ? 'attack' : 'normal';
+  doaTrail(c, dt);
+  updateJig(c, dt);
+}
+function doaTrail(c, dt) {                        // glowing swoosh behind fast strikes
+  const tr = c.trl || (c.trl = {}), pp = c._pp || (c._pp = {}), J = c.joints;
+  const act = (c.state === 'attack' && c.atk && c.stateT > c.atk.hit[0] - .07 && c.stateT < c.atk.hit[1] + .08) || (c.state === 'air' && c.airKick);
+  for (const k of ['haF', 'haB', 'toeF', 'toeB']) {
+    const a = tr[k] || (tr[k] = []), p = J[k], q = pp[k];
+    for (const o of a) o.t += dt;
+    while (a.length && a[0].t > .17) a.shift();
+    if (act && p && q && Math.hypot(p.x - q.x, p.y - q.y) / Math.max(dt, .001) > 650) a.push({ x: p.x, y: p.y, t: 0 });
+    pp[k] = p ? { x: p.x, y: p.y } : null;
+  }
+}
+function recoverFighter(c) {
+  const r = c.rag; c.x = clamp(r.pts[0].x, X_MIN, X_MAX); c.z = 0; c.rag = null; c.juggle = 0; c.testRag = false;
+  c.state = 'getup'; c.stateT = 0; c.pose = Object.assign({}, POSE_CROUCH); c.invuln = .5;
+  c.joints = solveFK(c); resetJig(c);
+}
+/* ---- round / match flow: best of 3 rounds, then the next opponent steps up ---- */
+function resetRound() {
+  const cx = WORLD_W / 2;
+  [[P, cx - 90, 1], [O, cx + 90, -1]].forEach(([c, x, f]) => {
+    Object.assign(c, { x, face: f, hp: c.maxHp, shownHp: c.maxHp, rag: null, dead: false, alpha: 1, state: 'idle', stateT: 0, z: 0, vz: 0, vx: 0,
+      atk: null, invuln: 0, juggle: 0, guardT: 0, react: 0, airKick: false, cool: rnd(.8, 1.4), pose: Object.assign({}, IDLE), fadeIn: false });
+    c.joints = solveFK(c); resetJig(c);
+  });
+  G.cb.p = G.cb.e = 0; G.cbT.p = G.cbT.e = 0; G.time = 60; G.slowT = 0;
+  updateCamera(0, true);
+}
+function updateRound(dt) {
+  if (G.lineup) { G.lock = true; return; }
+  const R = G.rs; R.t += dt;
+  if (R.state === 'intro') { G.lock = true; if (R.t > 1.9) { R.state = 'fight'; R.t = 0; G.lock = false; } }
+  else if (R.state === 'fight') {
+    G.lock = false; G.time -= dt;
+    if (P.hp <= 0 || O.hp <= 0 || G.time <= 0) {
+      G.time = Math.max(0, G.time);
+      R.w = P.hp / P.maxHp >= O.hp / O.maxHp ? 'p' : 'e';
+      if (R.w === 'p') R.pw++; else R.ew++;
+      const winner = R.w === 'p' ? P : O;
+      if (winner.state !== 'ragdoll') { winner.state = 'victory'; winner.stateT = 0; winner.atk = null; winner.vx = 0; winner.pose = Object.assign({}, POSE_VICTORY); }
+      R.state = 'ko'; R.t = 0; G.lock = true; G.slowT = 1.0;
+    }
+  } else if (R.state === 'ko') {
+    G.lock = true;
+    if (R.t > 2.8) {
+      if (R.pw >= 2 || R.ew >= 2) { R.state = 'match'; R.t = 0; }
+      else { R.rnd++; resetRound(); R.state = 'intro'; R.t = 0; }
+    }
+  } else if (R.state === 'match') {
+    G.lock = true;
+    if (R.t > 3.4) {
+      if (R.pw >= 2) R.oi = (R.oi + 1) % E.length;
+      R.pw = R.ew = 0; R.rnd = 1; O = E[R.oi]; fighters[1] = O; resetRound(); R.state = 'intro'; R.t = 0;
+    }
+  }
+}
+
+function separate() {
+  // soft push (X only) so fighters do not stand inside each other; jumping goes over
+  for (let i = 0; i < fighters.length; i++) for (let j = i + 1; j < fighters.length; j++) {
+    const a = fighters[i], b = fighters[j];
+    if (a.state === 'ragdoll' || b.state === 'ragdoll' || a.z > 10 || b.z > 10 || a.alpha < .9 || b.alpha < .9) continue;
+    let dx = b.x - a.x; const ad = Math.abs(dx);
+    if (ad < 54) { const push = (54 - ad) * .5 * Math.min(1, dtLast * 14), s = dx === 0 ? (i < j ? 1 : -1) : sgn(dx); a.x -= s * push; b.x += s * push; }
+  }
+  for (const c of fighters) c.x = clamp(c.x, X_MIN, X_MAX);
+  for (const c of fighters) if (c.state !== 'ragdoll') c.x = clamp(c.x, G.camX + 34, G.camX + VIEW.vw - 34);   // stay on screen
+}
+
+/* ---- ragdoll demo / controls ---- */
+function ragdollPlayer() {
+  if (P.state === 'ragdoll') return;
+  P.testRag = true; startRagdoll(P, -P.face, 330, 520);
+}
+
+/* --------------------------------------------------------------- 7. loop */
+let dtLast = 1 / 60;
+function update(dt) {
+  dtLast = dt;
+  updateCamera(dt, false);
+  // effects always advance (so hit sparks do not freeze solid during hitstop)
+  G.zoom = (G.zoom || 0) * Math.exp(-dt * 7); if (G.zoom < .002) G.zoom = 0;
+  G.shake *= Math.exp(-dt * 14); if (G.shake < .1) G.shake = 0;
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i]; p.life -= dt; if (p.life <= 0) { particles.splice(i, 1); continue; }
+    if (p.vx !== undefined) { p.x += p.vx * dt; p.y += p.vy * dt; if (p.t === 'line') p.vy += 500 * dt; p.vx *= Math.exp(-dt * (p.t === 'puff' ? 4 : 2)); }
+  }
+  for (let i = popups.length - 1; i >= 0; i--) { const p = popups[i]; p.t += dt; if (p.t > 1.3) popups.splice(i, 1); }
+  if (G.hitstop > 0) { G.hitstop -= dt; return; }
+  if (G.slowT > 0) { G.slowT -= dt; dt *= .35; }                 // KO slow-mo
+  T += dt;
+  for (const sd of ['p', 'e']) if (G.cbT[sd] > 0) { G.cbT[sd] -= dt; if (G.cbT[sd] <= 0) G.cb[sd] = 0; }
+  updateRound(dt);
+  for (const c of fighters) {
+    if (c.fadeIn) { c.alpha = Math.min(1, c.alpha + dt * 2.5); if (c.alpha >= 1) c.fadeIn = false; }
+    updateFighter(c, dt);
+    checkStageHazards(c);
+  }
+  separate();
+}
+
+function render() {
+  const Z = VIEW.k * VIEW.dpr;
+  drawBackground();
+  const sx = G.shake > 0 ? rnd(-1, 1) * G.shake * Z : 0, sy = G.shake > 0 ? rnd(-1, 1) * G.shake * Z : 0;
+  const zf = 1 + (G.zoom || 0), Zz = Z * zf, fx = (G.zfx || G.camX + VIEW.vw / 2) - G.camX, fy = (G.zfy || GROUND_Y - 90) - G.camY;
+  ctx.setTransform(Zz, 0, 0, Zz, -G.camX * Zz + (Z - Zz) * fx + sx, -G.camY * Zz + (Z - Zz) * fy + sy);
+  drawStageHazards();
+  const key = c => c.isPlayer ? 2 : c.state === 'ragdoll' ? 0 : 1;
+  const order = fighters.filter(c => c.x > G.camX - 260 && c.x < G.camX + VIEW.vw + 260).sort((a, b) => key(a) - key(b));
+  for (const c of order) drawShadow(c);
+  for (const c of order) if (c.alpha > 0) {
+    drawFighter(c);
+
+  }
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const c of order) if (c.trl) for (const k in c.trl) { const a = c.trl[k]; for (let i = 1; i < a.length; i++) {
+    const f = 1 - a[i].t / .17; if (f <= 0) continue;
+    ctx.strokeStyle = `rgba(190,225,255,${f * .55})`; ctx.lineWidth = 3 + f * 11; ctx.beginPath(); ctx.moveTo(a[i - 1].x, a[i - 1].y); ctx.lineTo(a[i].x, a[i].y); ctx.stroke();
+    ctx.strokeStyle = `rgba(255,255,255,${f * .8})`; ctx.lineWidth = 1 + f * 3; ctx.stroke(); } }
+  ctx.restore();
+  for (const p of particles) {
+    const a = clamp(p.life / p.max, 0, 1);
+    if (p.t === 'line') {
+      ctx.strokeStyle = p.col; ctx.globalAlpha = a; ctx.lineWidth = p.w; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * .04, p.y - p.vy * .04); ctx.stroke();
+    } else if (p.t === 'star') {
+      ctx.globalAlpha = a; ctx.fillStyle = p.col; ctx.beginPath();
+      const R = p.r * (1.4 - a * .4);
+      for (let i = 0; i < 16; i++) { const r = i % 2 ? R * .45 : R, an = i / 16 * TAU; ctx.lineTo(p.x + Math.cos(an) * r, p.y + Math.sin(an) * r); }
+      ctx.closePath(); ctx.fill();
+    } else if (p.t === 'ring') {
+      ctx.globalAlpha = a; ctx.strokeStyle = p.col; ctx.lineWidth = 3 * a + 1;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (2 - a), 0, TAU); ctx.stroke();
+    } else if (p.t === 'flash') {
+      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * (1.3 - a * .3)); g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(.35, `rgba(${p.col},${a * .7})`); g.addColorStop(1, `rgba(${p.col},0)`);
+      ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 1.3, 0, TAU); ctx.fill();
+    } else if (p.t === 'puff') {
+      ctx.globalAlpha = a * .4; ctx.fillStyle = '#d8cde0'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (1.8 - a * .6), 0, TAU); ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+  for (const p of popups) {
+    const a = clamp(1.3 - p.t, 0, 1), s = 1 + Math.max(0, .35 - p.t) * 2;
+    ctx.save(); ctx.translate(p.x, p.y - p.t * 30); ctx.scale(s, s); ctx.globalAlpha = Math.min(1, a * 2);
+    ctx.font = `900 ${p.size}px system-ui,-apple-system,sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#2a0a30'; ctx.lineJoin = 'round';
+    ctx.strokeText(p.text, 0, 0); ctx.fillStyle = p.col; ctx.fillText(p.text, 0, 0); ctx.restore();
+  }
+  // screen-space vignette, then HUD
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const cw = cv.width, ch = cv.height;
+  const vg = ctx.createRadialGradient(cw / 2, ch * .55, Math.min(cw, ch) * .4, cw / 2, ch * .55, Math.max(cw, ch) * .75);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(10,0,20,.5)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, cw, ch);
+  ctx.setTransform(Z, 0, 0, Z, 0, 0);
+  drawHUD();
+}
+function drawEnemyBar(c) {
+  const J = c.joints, w = 46, x = J.head.x - w / 2, y = J.head.y - 38 * c.S;
+  ctx.save(); ctx.globalAlpha = c.alpha;
+  ctx.fillStyle = 'rgba(10,0,20,.7)'; rr(x - 2, y - 2, w + 4, 8, 4); ctx.fill();
+  ctx.fillStyle = '#ffffff'; rr(x, y, w * clamp(c.shownHp / c.maxHp, 0, 1), 4, 2); ctx.fill();
+  const g = ctx.createLinearGradient(0, y, 0, y + 4); g.addColorStop(0, '#ff6b8a'); g.addColorStop(1, '#c01e4a');
+  ctx.fillStyle = g; rr(x, y, w * clamp(c.hp / c.maxHp, 0, 1), 4, 2); ctx.fill();
+  ctx.restore();
+}
+function rr(x, y, w, h, r) { w = Math.max(w, 0); r = Math.min(r, w / 2, h / 2); ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+
+const IS_TOUCH = ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || /[?&]touch=1/.test(location.search);
+/* HUD is drawn in "world units at screen scale" so it is the same size as the game view */
+function drawHUD() {
+  const HW = VIEW.vw, HH = VIEW.vh, por = VIEW.portrait, k = VIEW.k, R = G.rs;
+  const sat = VIEW.sat / k, sal = VIEW.sal / k, sar = VIEW.sar / k;
+  ctx.save(); ctx.textBaseline = 'alphabetic';
+  const gap = por ? 44 : 70, y = 10 + sat, h = por ? 14 : 20;
+  const bw = (HW - 28 - sal - sar - gap) / 2, xl = 14 + sal, xr = xl + bw + gap;
+  const bar = (x, c, flip, name, wins) => {
+    ctx.fillStyle = 'rgba(15,5,25,.78)'; rr(x - 3, y - 3, bw + 6, h + 6, 8); ctx.fill();
+    const sw = bw * clamp(c.shownHp / c.maxHp, 0, 1), fw = bw * clamp(c.hp / c.maxHp, 0, 1), dx = w => flip ? x + bw - w : x;
+    ctx.fillStyle = '#fff'; rr(dx(sw), y, sw, h, 5); ctx.fill();
+    const g = ctx.createLinearGradient(0, y, 0, y + h);
+    if (c.hp / c.maxHp < .3) { g.addColorStop(0, '#ff7a8a'); g.addColorStop(1, '#c01e3a'); } else { g.addColorStop(0, '#ffe36a'); g.addColorStop(1, '#f0a020'); }
+    ctx.fillStyle = g; rr(dx(fw), y, fw, h, 5); ctx.fill();
+    ctx.font = '900 12px system-ui,sans-serif'; ctx.textAlign = flip ? 'right' : 'left'; ctx.fillStyle = '#fff'; ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
+    ctx.fillText(name, flip ? x + bw : x, y + h + 17); ctx.shadowBlur = 0;
+    for (let i = 0; i < 2; i++) {
+      ctx.beginPath(); ctx.arc(flip ? x + 6 + i * 16 : x + bw - 6 - i * 16, y + h + 12, 5, 0, TAU);
+      ctx.fillStyle = i < wins ? '#ffd23a' : 'rgba(255,255,255,.22)'; ctx.fill();
+    }
+  };
+  const sl = h * .8, hudBar = (x, c, flip, name, wins) => {
+    const r = clamp(c.hp / c.maxHp, 0, 1), sh = clamp(c.shownHp / c.maxHp, 0, 1);
+    const path = () => { ctx.beginPath(); if (!flip) { ctx.moveTo(x, y); ctx.lineTo(x + bw, y); ctx.lineTo(x + bw - sl, y + h); ctx.lineTo(x, y + h); } else { ctx.moveTo(x + sl, y); ctx.lineTo(x + bw, y); ctx.lineTo(x + bw, y + h); ctx.lineTo(x, y + h); } ctx.closePath(); };
+    const dx = w => flip ? x + bw - w : x;
+    ctx.save(); path(); ctx.fillStyle = '#0b0912'; ctx.fill(); ctx.clip();
+    ctx.fillStyle = '#ff5a4a'; ctx.fillRect(dx(bw * sh), y, bw * sh, h);
+    const lo = r > .5 ? ['#c8ff52', '#34c23a'] : r > .25 ? ['#fff25a', '#eca818'] : ['#ff7a66', '#c8142c'];
+    const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, lo[0]); g.addColorStop(1, lo[1]);
+    ctx.fillStyle = g; ctx.fillRect(dx(bw * r), y, bw * r, h);
+    ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.fillRect(x, y, bw, h * .42);
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; for (let i = 1; i < 10; i++) ctx.fillRect(x + bw * i / 10 - .5, y, 1, h);
+    if (r < .25 && r > 0) { ctx.fillStyle = `rgba(255,255,255,${.25 + .25 * Math.sin(T * 14)})`; ctx.fillRect(dx(bw * r), y, bw * r, h); }
+    ctx.restore();
+    path(); ctx.lineWidth = 2.2; ctx.strokeStyle = '#dfe4f0'; ctx.stroke();
+    ctx.font = `italic 900 ${por ? 13 : 16}px system-ui,sans-serif`; ctx.textAlign = flip ? 'right' : 'left'; ctx.fillStyle = '#fff'; ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
+    ctx.fillText(name, flip ? x + bw : x, y + h + (por ? 17 : 20)); ctx.shadowBlur = 0;
+    for (let i = 0; i < 2; i++) { ctx.beginPath(); ctx.arc(flip ? x + 7 + i * 17 : x + bw - 7 - i * 17, y + h + 11, 5.5, 0, TAU);
+      ctx.fillStyle = i < wins ? '#ffd23a' : 'rgba(255,255,255,.12)'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = i < wins ? '#fff3b0' : 'rgba(255,255,255,.4)'; ctx.stroke(); }
+  };
+  hudBar(xl, P, false, 'YOU · ' + (P.costume ? P.costume.name : 'DEFAULT'), R.pw);
+  hudBar(xr, O, true, O.name + (O.costume ? ' · ' + O.costume.name : ''), R.ew);
+  { const tx = HW / 2 + (sal - sar) / 2, ty = y + (por ? 10 : 15.5), tr = por ? 19 : 25;
+    const g = ctx.createRadialGradient(tx, ty - tr * .3, 2, tx, ty, tr); g.addColorStop(0, '#3a3560'); g.addColorStop(1, '#0b0912');
+    ctx.beginPath(); ctx.arc(tx, ty, tr, 0, TAU); ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = G.time < 10 ? '#ff5a5a' : '#e8c860'; ctx.stroke(); }
+  ctx.textAlign = 'center'; ctx.font = `900 ${por ? 22 : 30}px system-ui,sans-serif`; ctx.fillStyle = '#fff'; ctx.shadowColor = '#000'; ctx.shadowBlur = 5;
+  ctx.fillText(String(Math.max(0, Math.ceil(G.time))), HW / 2 + (sal - sar) / 2, y + (por ? 18 : 26)); ctx.shadowBlur = 0;
+  [['p', xl, 'left'], ['e', xr + bw, 'right']].forEach(([sd, x, al]) => {
+    if (G.cb[sd] < 2) return;
+    ctx.globalAlpha = clamp(G.cbT[sd] / .5, 0, 1); ctx.textAlign = al;
+    ctx.font = `900 ${por ? 26 : 32}px system-ui,sans-serif`; ctx.lineWidth = 6; ctx.strokeStyle = '#2a0a30'; ctx.lineJoin = 'round';
+    const t = `${G.cb[sd]} HIT COMBO`, yy = y + h + (por ? 52 : 58);
+    ctx.strokeText(t, x, yy); ctx.fillStyle = sd === 'p' ? '#ffd23a' : '#ff8aa8'; ctx.fillText(t, x, yy); ctx.globalAlpha = 1;
+  });
+  let msg = null, sub = '';
+  if (R.state === 'intro') {
+    msg = R.t < 1.1 ? 'ROUND ' + R.rnd : 'FIGHT!';
+    sub = R.t < 1.1 ? ((P.costume ? P.costume.name : 'YOU') + '  vs  ' + (O.costume ? O.costume.name : O.name)) : (P.style ? P.style.tag : 'BEAT THEM UP');
+  }
+  else if (R.state === 'ko') {
+    msg = G.time <= 0 ? 'TIME UP' : 'K.O.!';
+    sub = R.w === 'p' ? ((P.costume ? P.costume.name : 'YOU') + ' WINS THE ROUND') : ((O.costume ? O.costume.name : O.name) + ' WINS THE ROUND');
+  }
+  else if (R.state === 'match') {
+    msg = R.pw >= 2 ? 'YOU WIN!' : 'YOU LOSE';
+    sub = R.pw >= 2 ? ((P.costume ? P.costume.name : 'YOU') + '  ·  ' + (P.style ? P.style.tag : 'WINNER')) : ((O.costume ? O.costume.name : O.name) + ' TAKES THE MATCH');
+  }
+  if (msg) {
+    const sc = 1 + Math.max(0, .3 - (R.t % 1.1)) * 3;
+    ctx.save(); ctx.translate(HW / 2, HH * (por ? .30 : .36)); ctx.scale(sc, sc); ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+    ctx.font = `900 ${por ? 46 : 64}px system-ui,sans-serif`; ctx.lineWidth = 9; ctx.strokeStyle = '#2a0a30';
+    ctx.strokeText(msg, 0, 0); ctx.fillStyle = msg === 'FIGHT!' ? '#ff5a7a' : '#ffd23a'; ctx.fillText(msg, 0, 0);
+    if (sub) { ctx.font = '800 16px system-ui,sans-serif'; ctx.lineWidth = 4; ctx.strokeText(sub, 0, 26); ctx.fillStyle = '#fff'; ctx.fillText(sub, 0, 26); }
+    ctx.restore();
+  }
+  if (!IS_TOUCH) {
+    ctx.textAlign = 'center'; ctx.font = '600 12px system-ui,sans-serif'; ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.shadowColor = '#000'; ctx.shadowBlur = 3;
+    ctx.fillText('Move A/D (double-tap = dash)  Jump W  Punch J  Kick K  Throw H  Hold L (tap; S+L = low hold)  Guard L (hold)  C outfit', HW / 2, HH - (por ? 44 : 28));
+    ctx.fillText('Strike > Throw > Hold > Strike.  Fwd+J palm / Fwd+K stagger, Back+K sweep, S+J / S+K launch, then juggle!', HW / 2, HH - (por ? 28 : 10));
+    if (por) ctx.fillText('1-= set A, Shift+1-= set B, U I O P cycle, C outfit, R ragdoll self', HW / 2, HH - 12);
+  }
+  ctx.restore();
+}
+
+/* frame loop */
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 1 / 20); last = now;
+  if (!G.paused) update(dt);
+  render();
+  requestAnimationFrame(frame);
+}
+
+/* ---- layout: portrait-first.  Portrait: canvas on top, touch pad area below.
+        Landscape / desktop: canvas fills the window, controls overlay the corners. ---- */
+const saProbe = document.getElementById('sa');
+function resize() {
+  const vw = innerWidth, vh = innerHeight;
+  const cs = getComputedStyle(saProbe);
+  VIEW.sat = parseFloat(cs.paddingTop) || 0; VIEW.sab = parseFloat(cs.paddingBottom) || 0;
+  VIEW.sal = parseFloat(cs.paddingLeft) || 0; VIEW.sar = parseFloat(cs.paddingRight) || 0;
+  const portrait = vh > vw * 1.05;
+  const ctrlH = (IS_TOUCH && portrait) ? Math.round(clamp(vh * .37, 270, 380) + VIEW.sab) : 0;
+  const cssW = vw, cssH = vh - ctrlH, dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const k = portrait ? cssW / 380 : cssH / 540;             // css px per world unit (portrait shows 380 units across: zoomed in)
+  Object.assign(VIEW, { k, dpr, portrait, cssW, cssH, vw: cssW / k, vh: cssH / k });
+  cv.style.width = cssW + 'px'; cv.style.height = cssH + 'px';
+  cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr);
+  // touch control sizing
+  const b = portrait ? Math.min(vw * .185, (ctrlH - VIEW.sab) * .31) : clamp(Math.min(vw, vh) * .14, 54, 88);
+  const lift = portrait ? 10 : 14;
+  touchUI.style.setProperty('--b', b + 'px'); touchUI.style.setProperty('--lift', lift + 'px');
+  // move pad: above the d-pad / action cluster in portrait, between them in landscape
+  const mvh = portrait ? 40 : clamp(vh * .1, 28, 38);
+  touchUI.style.setProperty('--mvh', mvh + 'px');
+  touchUI.style.setProperty('--mvw', (portrait ? vw - 16 - VIEW.sal - VIEW.sar : clamp(vw - 2 * (2 * b + 44) - VIEW.sal - VIEW.sar, 250, 460)) + 'px');
+  touchUI.style.setProperty('--mvb', (VIEW.sab + (portrait ? lift + 2 * b + 12 + 10 + 58 : 12)) + 'px');
+  updateCamera(0, true);
+}
+function updateCamera(dt, snap) {
+  const mid = (P.x + O.x) / 2;
+  const target = clamp(mid - VIEW.vw / 2, 0, Math.max(0, WORLD_W - VIEW.vw));
+  if (G.lineup) {
+    G.camX = VIEW.portrait ? 360 : 400;
+    G.camY = VIEW.portrait ? Math.max(0, GROUND_Y - .88 * VIEW.vh) : 70;
+    return;
+  }
+  G.camX = snap ? target : G.camX + (target - G.camX) * (1 - Math.exp(-dt * 9));
+  G.camY = VIEW.portrait ? Math.max(0, GROUND_Y - .74 * VIEW.vh) : 0;
+}
+addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 250));
+if (window.visualViewport) visualViewport.addEventListener('resize', resize);
+
+/* ---- input: keyboard ---- */
+const KEYMAP = { ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right', ArrowUp:'jump', KeyW:'jump', KeyC:'costumeNext',
+                 KeyJ:'punch', KeyZ:'punch', KeyK:'kick', KeyX:'kick', Space:'jump', KeyR:'ragdoll',
+                 KeyH:'throw', KeyS:'down', ArrowDown:'down', KeyL:'guard', KeyG:'guard', KeyU:'cycP', KeyI:'cycK', KeyO:'cycP2', KeyP:'cycK2',
+                 Digit1:'mv:uppercut', Digit2:'mv:overhand', Digit3:'mv:bodyBlow', Digit4:'mv:palm', Digit5:'mv:elbow', Digit6:'mv:superPunch',
+                 Digit7:'mv:teep', Digit8:'mv:roundhouse', Digit9:'mv:axeKick', Digit0:'mv:sweep', Minus:'mv:rearKick', Equal:'mv:stomp' };
+let dashReq = null; const tapT = { left: -9, right: -9 };
+function press(n) {
+  if (n === 'left' || n === 'right') { if (T - tapT[n] < .24) dashReq = n; tapT[n] = T; }
+  if (n in input) { input[n] = 1; if (n === 'guard') buf.hold = T; }
+  else if (n === 'ragdoll') ragdollPlayer();
+  else if (n.startsWith('mv:')) { spc.key = n.slice(3); spc.t = T; }
+  else if (n === 'cycP') { spc.key = MOVES_P[spc.ip++ % MOVES_P.length]; spc.t = T; }
+  else if (n === 'cycK') { spc.key = MOVES_K[spc.ik++ % MOVES_K.length]; spc.t = T; }
+  else if (n === 'cycP2') { spc.key = MOVES_P2[spc.ip2++ % MOVES_P2.length]; spc.t = T; }
+  else if (n === 'cycK2') { spc.key = MOVES_K2[spc.ik2++ % MOVES_K2.length]; spc.t = T; }
+  else if (n === 'costumeNext') cyclePlayerCostume();
+  else if (n === 'setToggle') { mvSet ^= 1; relabelPad(); }
+  else if (n === 'mvToggle') { mvPad.classList.toggle('open'); }
+  else buf[n] = T;
+}
+function release(n) { if (n in input) input[n] = 0; }
+addEventListener('keydown', e => {
+  let n = KEYMAP[e.code]; if (!n) return; e.preventDefault(); if (e.repeat) return;
+  if (e.shiftKey && n.startsWith('mv:') && MV_B[n.slice(3)]) n = 'mv:' + MV_B[n.slice(3)];     // Shift + number = move set B
+  press(n);
+});
+addEventListener('keyup', e => { const n = KEYMAP[e.code]; if (n) { e.preventDefault(); release(n); } });
+addEventListener('blur', () => { for (const k in input) input[k] = 0; });
+
+/* ---- input: on-screen touch buttons (multi-touch via pointer events) ---- */
+const touchUI = document.getElementById('touch');
+if (IS_TOUCH) touchUI.classList.add('show');
+/* move pad: one button per move; "SET" flips all 12 buttons between set A (original 12) and set B (new 12) */
+const mvPad = document.getElementById('mv');
+const MV_LABEL = { uppercut:'UPPER', overhand:'OVER', bodyBlow:'BODY', palm:'PALM', elbow:'ELBOW', superPunch:'SUPER',
+  teep:'TEEP', roundhouse:'ROUND', axeKick:'AXE', sweep:'SWEEP', rearKick:'REAR', stomp:'STOMP',
+  flurry:'FLURRY', lungeStraight:'LUNGE', doubleHammer:'HAMMER', risingDragon:'DRAGON', spinBackhand:'BACKH', weaveCounter:'WEAVE',
+  snapKick:'SNAP', twinKick:'TWIN', skyRiser:'SKY', flyingKnee:'KNEE', dropKick:'DROP', backstepKick:'STEP' };
+let mvSet = 1;                                              // start on set B (the new moves)
+mvPad.innerHTML = '<div class="btn" id="bSet" data-k="setToggle"></div>' +
+  [0,1,2,3,4,5].map(i => `<div class="btn mp" data-i="${i}"></div>`).join('') + [0,1,2,3,4,5].map(i => `<div class="btn mk" data-i="${i}"></div>`).join('');
+function relabelPad() {
+  const P_ = mvSet ? MOVES_P2 : MOVES_P, K_ = mvSet ? MOVES_K2 : MOVES_K;
+  mvPad.querySelectorAll('.mp').forEach(b => { const k = P_[+b.dataset.i]; b.dataset.k = 'mv:' + k; b.textContent = MV_LABEL[k]; });
+  mvPad.querySelectorAll('.mk').forEach(b => { const k = K_[+b.dataset.i]; b.dataset.k = 'mv:' + k; b.textContent = MV_LABEL[k]; });
+  document.getElementById('bSet').innerHTML = `SET<br><b style="font-size:1.5em">${mvSet ? 'B' : 'A'}</b><br>tap`;
+}
+relabelPad();
+if (IS_TOUCH && innerHeight > innerWidth * 1.05) mvPad.classList.add('open');
+touchUI.querySelectorAll('.btn').forEach(b => {
+  b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('on'); press(b.dataset.k); });
+  const up = e => { e.preventDefault(); b.classList.remove('on'); release(b.dataset.k); };
+  b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
+  b.addEventListener('contextmenu', e => e.preventDefault());
+});
+// stop iOS double-tap zoom / pinch / scroll
+['gesturestart', 'gesturechange', 'dblclick'].forEach(ev => document.addEventListener(ev, e => e.preventDefault()));
+document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+
+// debug / test hooks
+
+const selectScreen = document.getElementById('selectScreen');
+const rosterGrid = document.getElementById('rosterGrid');
+const selectStatus = document.getElementById('selectStatus');
+const modePlayer = document.getElementById('modePlayer');
+const modeOpponent = document.getElementById('modeOpponent');
+const startBattle = document.getElementById('startBattle');
+let selectMode = 'player', selectedPlayerIndex = playerCostumeIndex, selectedOpponentIndex = 0;
+function pickRandomOpponent(playerIndex) {
+  let index = Math.floor(Math.random() * DOA_COSTUMES.length);
+  if (index === playerIndex) index = (index + 1) % DOA_COSTUMES.length;
+  return index;
+}
+function renderCharacterSelect() {
+  rosterGrid.innerHTML = DOA_COSTUMES.map((c, i) => {
+    const st = DOA_STYLES[c.name] || DOA_STYLES.KASUMI;
+    const selected = i === selectedPlayerIndex ? ' selected' : '';
+    const opponent = i === selectedOpponentIndex ? ' opponent' : '';
+    return `<button class="roster-card${selected}${opponent}" data-roster-index="${i}" type="button">
+      <span class="roster-swatch" style="background:linear-gradient(145deg,${c.outfit.hair} 0 42%,${c.outfit.top} 43% 100%)"></span>
+      <span class="roster-name">${c.name}</span><span class="roster-tag">${st.tag}</span>
+    </button>`;
+  }).join('');
+  modePlayer.classList.toggle('active', selectMode === 'player'); modeOpponent.classList.toggle('active', selectMode === 'opponent');
+  const p = DOA_COSTUMES[selectedPlayerIndex], o = DOA_COSTUMES[selectedOpponentIndex];
+  selectStatus.textContent = `PLAYER: ${p.name}   •   RANDOM OPPONENT: ${o.name}`;
+}
+function chooseRosterMode(mode) { selectMode = mode; renderCharacterSelect(); }
+function chooseRosterCharacter(index) {
+  if (selectMode === 'player') {
+    selectedPlayerIndex = index;
+    if (selectedOpponentIndex === selectedPlayerIndex) selectedOpponentIndex = (index + 1) % DOA_COSTUMES.length;
+  } else {
+    selectedOpponentIndex = index;
+    if (selectedPlayerIndex === selectedOpponentIndex) selectedPlayerIndex = (index + 1) % DOA_COSTUMES.length;
+  }
+  renderCharacterSelect();
+}
+function beginSelectedBattle() {
+  playerCostumeIndex = selectedPlayerIndex;
+  applyCostume(P, DOA_COSTUMES[selectedPlayerIndex]);
+  applyCostume(E[0], DOA_COSTUMES[selectedOpponentIndex]);
+  O = E[0]; E[0].moves = EMOVESETS[E[0].name];
+  fighters.length = 0; fighters.push(P, O);
+  Object.assign(G.rs, { state:'intro', t:0, pw:0, ew:0, rnd:1, oi:0, w:'p' });
+  G.lineup = false; G.lock = true; G.paused = false;
+  resetRound();
+  selectScreen.classList.add('hidden');
+}
+modePlayer.addEventListener('click', () => chooseRosterMode('player'));
+modeOpponent.addEventListener('click', () => chooseRosterMode('opponent'));
+rosterGrid.addEventListener('click', e => { const card = e.target.closest('.roster-card'); if (card) chooseRosterCharacter(+card.dataset.rosterIndex); });
+startBattle.addEventListener('click', beginSelectedBattle);
+function openCharacterSelect() {
+  G.paused = true; selectMode = 'player'; selectedOpponentIndex = pickRandomOpponent(selectedPlayerIndex);
+  selectScreen.classList.remove('hidden'); renderCharacterSelect();
+}
+
+function setupLineup() {
+  selectScreen.classList.add('hidden'); G.paused = false;
+  G.lineup = true; G.lock = true; G.rs.state = 'fight'; G.rs.t = 0; G.shake = 0; G.hitstop = 0;
+  const all = [P, ...E];
+  const gap = VIEW.portrait ? 90 : 155;
+  all.forEach((c, i) => {
+    Object.assign(c, { x: (VIEW.portrait ? 400 : 500) + i * gap, face: 1, hp: c.maxHp, shownHp: c.maxHp, rag: null, dead: false, alpha: 1,
+      state: 'idle', stateT: 0, z: 0, vz: 0, vx: 0, atk: null, invuln: 0, juggle: 0, guardT: 0, react: 0,
+      airKick: false, pose: Object.assign({}, POSE_SHOW), expr: 'normal' });
+    c.joints = solveFK(c); resetJig(c); updateJig(c, 1 / 60);
+  });
+  fighters.length = 0; fighters.push(...all);
+  updateCamera(0, true);
+}
+
+window.__game = { VIEW, P, E, G, fighters, press, release, ragdollPlayer, startRagdoll, startAttack, ATK, D, B, setupLineup,
+                  sampleKeys, solveFK, IDLE, POSE_SHOW, POSE_HIT_HIGH, POSE_HIT_MID,
+                  get O() { return O; }, get T() { return T; }, update, render };
+resetRound();
+resize();
+if (/[?&]lineup=1/.test(location.search)) setupLineup();
+else openCharacterSelect();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
