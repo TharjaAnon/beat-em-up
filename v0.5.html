@@ -10,7 +10,7 @@
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#0b0710">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Beat 'Em Up 0.5 - 1v1 Fighter: Combos, Juggles, Ragdoll</title>
+<title>Beat 'Em Up 0.6 - Dead-or-Alive style: Holds, Throws, Juggles, Ragdoll</title>
 <style>
   html,body{margin:0;padding:0;width:100%;height:100%;background:#0b0710;overflow:hidden;position:fixed;inset:0;touch-action:none;
     -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
@@ -40,6 +40,7 @@
   #bP2{top:calc(var(--sat) + 112px);background:rgba(255,140,100,.2)}
   #bK2{top:calc(var(--sat) + 162px);background:rgba(120,170,255,.2)}
   #bM{right:calc(var(--sar) + 10px);top:calc(var(--sat) + 212px);width:44px;height:44px;font-size:11px;background:rgba(255,230,120,.18)}
+  #bT{right:calc(var(--sar) + 10px);top:calc(var(--sat) + 312px);width:44px;height:44px;font-size:11px;background:rgba(255,200,90,.28)}
   #bG{right:calc(var(--sar) + 10px);top:calc(var(--sat) + 262px);width:44px;height:44px;font-size:11px;background:rgba(160,230,255,.22)}
   /* move pad: 6 punches + 6 kicks, switchable between set A and set B */
   #mv{position:absolute;display:none;left:50%;transform:translateX(-50%);bottom:var(--mvb,200px);width:var(--mvw,360px);
@@ -68,13 +69,14 @@
   <div class="btn" id="bP2" data-k="cycP">P+</div>
   <div class="btn" id="bK2" data-k="cycK">K+</div>
   <div class="btn" id="bM" data-k="mvToggle">MOVES</div>
-  <div class="btn" id="bG" data-k="guard">GUARD</div>
+  <div class="btn" id="bG" data-k="guard">HOLD</div>
+  <div class="btn" id="bT" data-k="throw">THROW</div>
   <div id="mv"></div>
 </div>
 
 <script>
 /* ==========================================================================
-   BEAT 'EM UP 0.4  -  2D side-scroller, ragdoll + jiggle physics, portrait-first (single file)
+   BEAT 'EM UP 0.6  -  2D side-scroller, ragdoll + jiggle physics, portrait-first (single file)
    --------------------------------------------------------------------------
    Layout of this file
      1. constants / helpers
@@ -340,16 +342,34 @@ const EMOVESETS = {
   NOVA: [ {k:'eKick',r:[0,96],w:2}, {k:'eTeep',r:[30,94],w:2}, {k:'eRound',r:[30,92],w:2}, {k:'eSweep',r:[20,88],w:1.5}, {k:'eSky',r:[0,70],w:1}, {k:'eDrop',r:[74,140],w:1.2,c:1.3} ],
 };
 
+/* ---- 0.6: DOA triangle. strikes beat throws, throws beat holds/guards, holds (counters) beat strikes ---- */
+ATK.throwA = { dur:.55, hit:[.12,.2], reach:64, dmg:17, kb:0, stun:.3, hs:.1, shake:8, lunge:90, throw:true, strong:true,
+  keys:[[0,{}],[.07,{aF1:1.6,aF2:.3,aB1:1.4,aB2:.3,lean:.35,hx:10}],[.13,{aF1:1.2,aF2:.9,aB1:1.1,aB2:.9,lean:.55,hx:14}],[.22,{aF1:2.5,aF2:.5,aB1:2.4,aB2:.5,lean:-.3,hx:6}],[.55,{}]] };
+ATK.holdCounter = { dur:.42, hit:[9,9], reach:0, dmg:0, kb:0, stun:0, hs:0, shake:0, lunge:0,
+  keys:[[0,{}],[.06,STRIKE_PALM],[.22,STRIKE_PALM],[.42,{}]] };
+ATK.eThrow = enemyMove('throwA', .35, .8);
+for (const k in EMOVESETS) EMOVESETS[k].push({ k:'eThrow', r:[0,58], w:1.1, c:1.4 });
+// hit level (high / mid / low) and hit reaction (stagger / knockdown / low) per move
+const HL_HIGH = new Set(['jab','cross','hook','overhand','spinBackhand','elbow','roundhouse','axeKick','flurry','superPunch']);
+const HL_LOW  = new Set(['sweep','stomp']);
+const RX = { hook:'stagger', palm:'stagger', overhand:'stagger', lungeStraight:'stagger', superPunch:'stagger', roundhouse:'stagger', rearKick:'stagger',
+  spinBackhand:'stagger', doubleHammer:'knockdown', axeKick:'knockdown', sweep:'knockdown', dropKick:'knockdown', stomp:'low' };
+const EALIAS = { upper:'uppercut', lunge:'lungeStraight', snap:'snapKick', weave:'weaveCounter', knee:'flyingKnee', retreat:'backstepKick', sky:'skyRiser', drop:'dropKick', hammer:'doubleHammer', backhand:'spinBackhand', round:'roundhouse' };
+for (const k in ATK) {
+  let b = ATK[k].enemy ? k.replace(/^e(.)/, (m, c) => c.toLowerCase()) : k; b = EALIAS[b] || b;
+  ATK[k].hl = HL_LOW.has(b) ? 'low' : HL_HIGH.has(b) ? 'high' : 'mid'; ATK[k].rx = RX[b];
+}
+
 /* ---- 0.5: faster, punchier moves + launchers for juggling ---- */
 ATK.hook.pop = 400; ATK.uppercut.pop = 480;
-const SPD_P = 1.5, SPD_E = 1.25;
+const SPD_P = 1.8, SPD_E = 1.3;
 function speedUp(a, s) {
   a.dur /= s; a.hit = [a.hit[0] / s, a.hit[1] / s + .025];
   if (a.win) a.win = a.win.map(w => [w[0] / s, w[1] / s + .02, w[2]]);
   a.keys = a.keys.map(k => [k[0] / s, k[1]]);
   for (const f of ['lt', 'hopAt', 'evade']) if (a[f] !== undefined) a[f] /= s;
   if (a.hop) { a.hop *= s; a.g = 1600 * s * s; }
-  a.lunge *= 1.15; a.kb *= 1.12; a.hs *= 1.2; a.shake *= 1.3;
+  a.lunge *= 1.2; a.kb *= 1.25; a.hs *= 1.5; a.shake *= 1.5;
 }
 for (const k in ATK) speedUp(ATK[k], ATK[k].enemy ? SPD_E : SPD_P);
 
@@ -357,6 +377,23 @@ for (const k in ATK) speedUp(ATK[k], ATK[k].enemy ? SPD_E : SPD_P);
 const POSE_HURT   = mk({ lean:-.30, head:.35, hx:-8, aF1:-.4, aF2:.6, aB1:-.9, aB2:.5, lF1:.25, lF2:.55, lB1:-.5, lB2:.5 });
 const POSE_JUMP   = mk({ lean:.05, head:0, aF1:1.8, aF2:.6, aB1:1.4, aB2:.8, lF1:.9, lF2:1.4, lB1:-.2, lB2:1.2 });
 const POSE_AIRKICK= mk({ lean:-.5, head:.1, aF1:.3, aF2:.9, aB1:-1.0, aB2:.3, lF1:1.45, lF2:.04, lB1:.6, lB2:1.7 });
+const POSE_HIT_HIGH = mk({ lean:-.55, head:.7, hx:-10, aF1:-.6, aF2:.4, aB1:-1.1, aB2:.4, lF1:.3, lF2:.5, lB1:-.55, lB2:.4 });   // head snaps back
+const POSE_HIT_MID  = mk({ lean:.78, head:.35, hx:-4, aF1:.9, aF2:2.2, aB1:.9, aB2:2.3, lF1:.7, lF2:1.1, lB1:-.2, lB2:.9 });      // doubled over
+const POSE_HIT_LOW  = mk({ lean:.3, head:.2, hx:-6, aF1:.3, aF2:.9, aB1:-.5, aB2:.7, lF1:1.0, lF2:1.9, lB1:.6, lB2:1.8 });         // knees buckle
+const POSE_AIRHURT  = mk({ lean:-.9, head:.5, hx:-6, aF1:-.8, aF2:.5, aB1:-1.4, aB2:.3, lF1:1.2, lF2:.6, lB1:.9, lB2:.8 });        // juggled
+const POSE_HOLD     = mk({ lean:.05, head:-.05, hx:-2, aF1:2.1, aF2:.4, aB1:1.6, aB2:.5, lF1:.4, lF2:.5, lB1:-.3, lB2:.3 });
+const POSE_HOLDLOW  = mk({ lean:.5, head:.1, hx:2, aF1:.4, aF2:.5, aB1:.2, aB2:.5, lF1:1.0, lF2:1.8, lB1:.5, lB2:1.6 });
+function hurtPose(c) {
+  if (c.z > 2 || c.vz > 0) return POSE_AIRHURT;
+  switch (c.rx) {
+    case 'high': return POSE_HIT_HIGH;
+    case 'low': return POSE_HIT_LOW;
+    case 'stagger': { const ph = c.stateT * 17;
+      return mk({ lean:-.22, head:.32, hx:-6, aF1:-.5, aF2:.7, aB1:-1.3, aB2:.4, lF1:.55 * Math.sin(ph), lF2:.3 + .8 * Math.max(0, Math.cos(ph)),
+                  lB1:.55 * Math.sin(ph + Math.PI), lB2:.3 + .8 * Math.max(0, -Math.cos(ph)) }); }
+    default: return POSE_HIT_MID;
+  }
+}
 const POSE_GUARD  = mk({ bFront:1, lean:.18, head:-.12, hx:-4, aF1:1.55, aF2:2.35, aB1:1.35, aB2:2.5, lF1:.45, lF2:.55, lB1:-.34, lB2:.35 });
 const POSE_CROUCH = mk({ lean:.55, head:.25, hx:4, aF1:.5, aF2:1.2, aB1:.2, aB2:1.0, lF1:1.2, lF2:2.1, lB1:.85, lB2:2.2 });
 
@@ -1023,7 +1060,21 @@ function startAttack(c, key) {
   c.atk = ATK[key]; c.atkKey = key; c.state = 'attack'; c.stateT = 0; c.hit = new Set(); c.lunged = false; c.hopPh = 0; c.winIdx = -1;
   if (c.atk.evade) c.invuln = Math.max(c.invuln, c.atk.evade);          // slip / dodge frames
 }
-function canBeHit(t) { return t.state !== 'ragdoll' && t.state !== 'getup' && t.invuln <= 0 && t.alpha > .9; }
+function canBeHit(t) {
+  if (t.state === 'ragdoll') return !t.dead && t.rag && t.rag.t > .12 && t.rag.t < 1.3 && (t.rag.rh || 0) < 3 && t.alpha > .9;
+  return t.state !== 'getup' && t.invuln <= 0 && t.alpha > .9;
+}
+function ragHit(src, t, a, dir, sd) {                    // keep hitting a flying ragdoll: re-launch every joint
+  const r = t.rag; r.rh = (r.rh || 0) + 1; r.t = Math.min(r.t, .4);
+  t.hp = Math.max(0, t.hp - Math.max(1, Math.round(a.dmg * .6)));
+  const vx = dir * (a.kb * .9 + 160), vy = -(a.pop ? 640 : 380);
+  r.pts.forEach((p, i) => { p.px = p.x - vx * R_VEL[i] * RH + rnd(-2, 2); p.py = p.y - vy * (i === 2 ? 1.1 : 1) * RH; });
+  const pl = r.pts[0]; spark(pl.x + dir * 6, pl.y, dir, 18, 560);
+  popup(r.rh > 1 ? 'RAGDOLL x' + r.rh : 'RAGDOLL JUGGLE', pl.x, pl.y - 60, '#ffb0d0', 18);
+  G.hitstop = Math.max(G.hitstop, .08); G.shake = Math.max(G.shake, 8);
+  G.cb[sd] = G.cbT[sd] > 0 ? G.cb[sd] + 1 : 1; G.cbT[sd] = 1.4; if (src.isPlayer) G.hits++;
+  if (t.hp <= 0) { t.dead = true; popup('RAGDOLL KO!', pl.x, pl.y - 90, '#ffd23a', 26); G.slowT = 1.0; }
+}
 
 function checkHits(c, force) {
   const a = c.atk, tm = c.stateT; let m = 1;
@@ -1036,14 +1087,32 @@ function checkHits(c, force) {
   }
   const am = m === 1 ? a : Object.assign({}, a, { dmg: Math.round(a.dmg * m), kb: a.kb * m, stun: a.stun * Math.min(m, 1.3) });
   for (const t of fighters) {
-    if (t === c || t.isPlayer === c.isPlayer || c.hit.has(t) || !canBeHit(t)) continue;
+    if (t === c || t.isPlayer === c.isPlayer || c.hit.has(t) || !canBeHit(t) || (t.state === 'ragdoll' && !c.isPlayer)) continue;
     const dx = (t.x - c.x) * c.face;
     if (dx > -14 && dx < a.reach * c.S && Math.abs(t.z - c.z) < (t.juggle > 0 || t.z > 6 ? 130 : 70)) { c.hit.add(t); applyHit(c, t, am); }
   }
 }
 function applyHit(src, t, a) {
   const dir = src.face, sd = src.isPlayer ? 'p' : 'e';
-  if (t.state === 'guard' && t.face === -dir) {                 // blocked
+  if (t.state === 'ragdoll') { ragHit(src, t, a, dir, sd); return; }
+  if (a.throw) {                                                   // throws beat guard + hold, but a striking opponent stuffs them
+    if (t.state === 'attack') { popup('STUFFED!', src.x, src.y - 150, '#9be7ff', 16); src.vx = -dir * 140; return; }
+    t.hp = Math.max(0, t.hp - a.dmg); t.dead = t.hp <= 0; t.x = src.x + dir * 14;
+    startRagdoll(t, -dir, 330, 700);                               // over the shoulder, lands behind the thrower
+    popup('THROW!', src.x, src.y - 170, '#ffd23a', 24); G.hitstop = Math.max(G.hitstop, .12); G.shake = Math.max(G.shake, 12);
+    G.cb[sd] = G.cbT[sd] > 0 ? G.cb[sd] + 1 : 1; G.cbT[sd] = 1.4; if (src.isPlayer) G.hits++;
+    if (t.dead) { popup('KO!', t.x, src.y - 200, '#ffd23a', 26); G.slowT = 1.0; }
+    return;
+  }
+  if (t.state === 'hold' && t.stateT < .36 && t.face === -dir && !!t.holdLow === (a.hl === 'low')) {   // correct hold: counter
+    src.hp = Math.max(0, src.hp - (12 + Math.round(a.dmg * 1.2))); src.dead = src.hp <= 0;
+    startRagdoll(src, t.face, 460, 500); startAttack(t, 'holdCounter'); t.invuln = .4; t.vx = 0;
+    const hs_ = src.isPlayer ? 'p' : 'e', ht_ = t.isPlayer ? 'p' : 'e'; G.cb[ht_] = G.cbT[ht_] > 0 ? G.cb[ht_] + 1 : 1; G.cbT[ht_] = 1.4;
+    popup(a.hl === 'low' ? 'LOW HOLD!' : 'HOLD!', t.x, t.y - 170, '#7affd0', 26); spark(src.x, src.y - 60, dir, 22, 620, '#9bffe0');
+    G.hitstop = Math.max(G.hitstop, .2); G.shake = Math.max(G.shake, 12); if (src.dead) G.slowT = 1.0;
+    return;
+  }
+  if ((t.state === 'guard' || t.state === 'hold') && t.face === -dir) {                 // blocked
     if (!(a.strong || a.finisher)) {
       t.hp = Math.max(1, t.hp - Math.round(a.dmg * .12)); t.vx = dir * a.kb * .6; src.vx = -dir * 90;
       const Jg = t.joints, hg = lp(Jg.neck, Jg.pelvis, .2);
@@ -1066,13 +1135,15 @@ function applyHit(src, t, a) {
   if (src.isPlayer) G.hits++;
   jigKick(t, dir * (big ? 460 : 280), -150, 1);
   const lowHp = t.hp <= t.maxHp * .4;
-  const launch = t.hp <= 0 || (a.finisher && (lowHp || air)) || src.airKick || (air && t.juggle >= 6);
+  const kd = !air && a.rx === 'knockdown';
+  const launch = t.hp <= 0 || kd || (a.finisher && (lowHp || air)) || src.airKick || (air && t.juggle >= 4);
   if (launch) {
     t.dead = t.hp <= 0;
     const pow = a.kb * (t.dead ? .9 : .75) + (src.airKick ? 90 : 0) + (air ? 60 : 0);
-    startRagdoll(t, dir, pow, 330 + a.kb * .45); t.juggle = 0;
+    startRagdoll(t, dir, kd && !t.dead ? a.kb * .5 + 120 : pow, kd && !t.dead ? 180 + a.kb * .2 : 330 + a.kb * .45); t.juggle = 0;
     if (t.dead) { popup(air ? 'JUGGLE KO!' : 'RAGDOLL KO!', t.x, t.y - 170, '#ffd23a', 26); G.slowT = 1.0; }
     else if (air) popup('SMASH!', t.x, t.y - 170, '#ffd23a', 22);
+    else if (kd) popup('KNOCKDOWN!', t.x, t.y - 170, '#ffb86a', 20);
     G.shake = Math.max(G.shake, 12); G.hitstop = Math.max(G.hitstop, .14);
   } else {
     t.state = 'hurt'; t.stateT = 0; t.atk = null; t.face = -dir; t.guardT = 0;
@@ -1083,8 +1154,14 @@ function applyHit(src, t, a) {
       t.vz = Math.max(170, 360 - t.juggle * 45); t.vx = dir * a.kb * .3; t.stun = 1.6;
       if (t.juggle >= 2) popup('JUGGLE ' + t.juggle, t.x, t.y - 170, '#ffb0d0', 16);
     } else {
-      t.stun = a.stun; t.vx = dir * a.kb; t.vz = a.strong ? 160 : t.vz;
+      const rx = a.rx || (a.hl === 'high' ? 'high' : a.hl === 'low' ? 'low' : 'mid');
+      t.rx = rx; t.hdir = dir;
+      if (rx === 'stagger') { t.stun = a.stun + .55; t.vx = dir * a.kb * .5; popup('STAGGER', t.x, t.y - 170, '#ffe36a', 16); }
+      else if (rx === 'low') { t.stun = a.stun; t.vx = dir * a.kb * .45; }
+      else if (rx === 'high') { t.stun = a.stun * .9; t.vx = dir * a.kb * .8; }
+      else { t.stun = a.stun; t.vx = dir * a.kb; t.vz = a.strong ? 160 : t.vz; }
     }
+    if (air) t.rx = 'air';
     if (!t.isPlayer) t.cool = Math.max(t.cool, rnd(.35, .8));
   }
   if (!launch) t.invuln = .06;
@@ -1099,8 +1176,9 @@ function solveFK0(c) { return c.state === 'ragdoll' && c.rag ? ragJoints(c.rag) 
 
 /* ---- player control ---- */
 const input = { left: 0, right: 0, up: 0, down: 0, guard: 0 };
-const buf = { punch: -9, kick: -9, jump: -9 };
-const want = n => (T - buf[n]) < .2;
+const buf = { punch: -9, kick: -9, jump: -9, hold: -9, throw: -9 };
+const want = n => (T - buf[n]) < .26;
+const fwd = c => c.face > 0 ? input.right : input.left, back = c => c.face > 0 ? input.left : input.right;
 const eat  = n => { buf[n] = -9; };
 
 // extended moves. Keyboard: 1-6 punches, 7 8 9 0 - = kicks, U / I cycle punches / kicks,
@@ -1125,12 +1203,15 @@ function launchSpecial(c) {
 }
 function lightPunch(c) {
   if (input.down) { startAttack(c, 'uppercut'); c.combo = 0; return; }       // S + J: launcher
+  if (fwd(c)) { startAttack(c, 'palm'); c.combo = 0; return; }              // forward + J: stagger palm
   const seq = ['jab', 'cross', 'hook'];                                      // J J J: 3rd hit launches
   if (c.comboWin <= 0 && c.state !== 'attack') c.combo = 0;
   startAttack(c, seq[c.combo % 3]); c.combo = (c.combo + 1) % 3;
 }
 function lightKick(c) {
   if (input.down) { startAttack(c, 'skyRiser'); c.combo = 0; return; }       // S + K: launcher
+  if (back(c)) { startAttack(c, 'sweep'); c.combo = 0; return; }             // back + K: low sweep, knocks down
+  if (fwd(c)) { startAttack(c, 'rearKick'); c.combo = 0; return; }           // forward + K: stagger kick
   const chain = c.state === 'attack' || c.comboWin > 0;                      // K inside a combo = finisher
   startAttack(c, chain ? 'kick' : 'snapKick'); c.combo = 0;
 }
@@ -1144,6 +1225,8 @@ function updatePlayer(c, dt) {
   if (canAct) c.face = O.x >= c.x ? 1 : -1;                                  // always face the opponent
   if (canAct) {
     if (want('jump')) { eat('jump'); c.vz = 640; c.state = 'air'; c.stateT = 0; c.airKick = false; }
+    else if (want('hold') && !(c.holdCd > 0)) { eat('hold'); c.state = 'hold'; c.stateT = 0; c.holdLow = !!input.down; c.holdCd = .8; c.vx = 0; }
+    else if (want('throw')) { eat('throw'); startAttack(c, 'throwA'); c.combo = 0; }
     else if (pickSpecial()) launchSpecial(c);
     else if (want('kick')) { eat('kick'); lightKick(c); }
     else if (want('punch')) { eat('punch'); lightPunch(c); }
@@ -1152,7 +1235,8 @@ function updatePlayer(c, dt) {
   }
   if (c.state === 'air' && want('kick') && !c.airKick) { eat('kick'); c.airKick = true; c.atk = ATK.kick; c.hit = new Set(); c.stateT = 0; }
   if (c.state === 'attack') {
-    if (c.stateT > c.atk.hit[1] && !NO_CANCEL.has(c.atkKey)) {               // cancel recovery into the next hit
+    const A_ = c.atk, onHit = c.hit && c.hit.size > 0 && c.stateT > A_.hit[0] + .03 && !A_.finisher && !A_.throw;
+    if (onHit || (c.stateT > A_.hit[1] && !NO_CANCEL.has(c.atkKey))) {   // hit-confirm cancel: any connected move flows into the next
       if (pickSpecial()) launchSpecial(c);
       else if (want('punch')) { eat('punch'); lightPunch(c); }
       else if (want('kick')) { eat('kick'); lightKick(c); }
@@ -1175,7 +1259,9 @@ function updateEnemyAI(c, dt) {
   const dist = Math.abs(p.x - c.x);
   if (p.state === 'attack' && p.stateT < .12 && dist < 130 && c.react <= 0) {
     c.react = .7;
-    if (Math.random() < .4) { c.state = 'guard'; c.guardT = rnd(.35, .7); c.vx = 0; return; }
+    const rr = Math.random();
+    if (rr < .2 && !(c.holdCd > 0)) { c.state = 'hold'; c.stateT = 0; c.holdLow = p.atk && p.atk.hl === 'low' ? Math.random() < .6 : Math.random() < .1; c.holdCd = .9; c.vx = 0; return; }
+    if (rr < .5) { c.state = 'guard'; c.guardT = rnd(.35, .7); c.vx = 0; return; }
   }
   c.side = -face;
   const tx = p.x + c.side * c.standoff, dx = tx - c.x;
@@ -1185,8 +1271,9 @@ function updateEnemyAI(c, dt) {
     const set = c.moves || [{ k: c.kicker ? 'eKick' : 'eJab', r: [0, c.kicker ? 98 : 78], w: 1 }];
     const ok = set.filter(m => dist >= m.r[0] && dist <= m.r[1]);
     if (ok.length) {
-      let roll = Math.random() * ok.reduce((s, m) => s + m.w, 0), pick = ok[0];
-      for (const m of ok) { roll -= m.w; if (roll <= 0) { pick = m; break; } }
+      const WT = m => m.w * (m.k === 'eThrow' && p.state === 'guard' ? 5 : 1);
+      let roll = Math.random() * ok.reduce((s, m) => s + WT(m), 0), pick = ok[0];
+      for (const m of ok) { roll -= WT(m); if (roll <= 0) { pick = m; break; } }
       c.vx = 0; startAttack(c, pick.k); c.cool = rnd(.45, 1.1) * (pick.c || 1);
     }
   }
@@ -1194,7 +1281,7 @@ function updateEnemyAI(c, dt) {
 
 /* ---- per-fighter update ---- */
 function updateFighter(c, dt) {
-  c.stateT += dt; c.invuln = Math.max(0, c.invuln - dt); c.hurtFx = Math.max(0, c.hurtFx - dt);
+  c.stateT += dt; c.holdCd = Math.max(0, (c.holdCd || 0) - dt); c.invuln = Math.max(0, c.invuln - dt); c.hurtFx = Math.max(0, c.hurtFx - dt);
   if (c.comboWin > 0) c.comboWin -= dt;
   c.shownHp += (c.hp - c.shownHp) * (1 - Math.exp(-dt * 6));
   c.S = 1; c.y = GROUND_Y;
@@ -1212,6 +1299,7 @@ function updateFighter(c, dt) {
       break;
     }
     case 'guard': break;
+    case 'hold': c.vx = 0; if (c.stateT >= .42) { c.state = (c.isPlayer && input.guard) ? 'guard' : 'idle'; c.stateT = 0; } break;
     case 'attack': {
       const a = c.atk;
       const lt = a.lt !== undefined ? a.lt : a.hit[0] - .02;
@@ -1237,6 +1325,7 @@ function updateFighter(c, dt) {
     case 'hurt': {
       const wasAir = c.z > 0 || c.vz > 0;
       c.vx *= Math.exp(-dt * (wasAir ? 2.5 : 6));
+      if (c.rx === 'stagger' && !wasAir) c.vx = (c.hdir || 1) * 120 * clamp(1 - c.stateT / c.stun, 0, 1);   // stumble backwards
       if (wasAir) {
         c.vz -= 1600 * dt; c.z += c.vz * dt;
         if (c.z <= 0) { c.z = 0; c.vz = 0; c.juggle = 0; c.stun = Math.min(c.stun, c.stateT + .3); dust(c.x, c.y, .3); jigKick(c, 0, 600, 1); }
@@ -1266,11 +1355,12 @@ function updateFighter(c, dt) {
     let tgt, rate = 16;
     switch (c.state) {
       case 'guard': tgt = POSE_GUARD; rate = 26; break;
+      case 'hold': tgt = c.holdLow ? POSE_HOLDLOW : POSE_HOLD; rate = 45; break;
       case 'walk': tgt = walkPose(c.walkPh); rate = 18; break;
       case 'attack': tgt = sampleKeys(c.atk.keys, c.stateT); rate = 45; break;
       case 'air': tgt = c.airKick ? POSE_AIRKICK : POSE_JUMP; rate = 22; break;
       case 'hurt': {
-        tgt = lerpPose(POSE_HURT, IDLE, 0);
+        tgt = hurtPose(c);
         const w = Math.exp(-c.stateT * 6) * .08 * Math.sin(c.stateT * 38); tgt = Object.assign({}, tgt, { lean: tgt.lean + w });
         rate = 40; break;
       }
@@ -1478,8 +1568,8 @@ function drawHUD() {
   }
   if (!IS_TOUCH) {
     ctx.textAlign = 'center'; ctx.font = '600 12px system-ui,sans-serif'; ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.shadowColor = '#000'; ctx.shadowBlur = 3;
-    ctx.fillText('Move A/D   Jump W/Space   Guard L/G   Punch J (J J J launches)   Kick K (K after a hit = finisher)', HW / 2, HH - (por ? 44 : 28));
-    ctx.fillText('Launch: S+J uppercut / S+K sky riser, then juggle with J J J and finish with K = ragdoll!', HW / 2, HH - (por ? 28 : 10));
+    ctx.fillText('Move A/D  Jump W  Punch J  Kick K  Throw H  Hold L (tap; S+L = low hold)  Guard L (hold)', HW / 2, HH - (por ? 44 : 28));
+    ctx.fillText('Strike > Throw > Hold > Strike.  Fwd+J palm / Fwd+K stagger, Back+K sweep, S+J / S+K launch, then juggle!', HW / 2, HH - (por ? 28 : 10));
     if (por) ctx.fillText('1-= set A, Shift+1-= set B, U I O P cycle, R ragdoll self', HW / 2, HH - 12);
   }
   ctx.restore();
@@ -1532,11 +1622,11 @@ if (window.visualViewport) visualViewport.addEventListener('resize', resize);
 /* ---- input: keyboard ---- */
 const KEYMAP = { ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right', ArrowUp:'jump', KeyW:'jump',
                  KeyJ:'punch', KeyZ:'punch', KeyK:'kick', KeyX:'kick', Space:'jump', KeyR:'ragdoll',
-                 KeyS:'down', ArrowDown:'down', KeyL:'guard', KeyG:'guard', KeyU:'cycP', KeyI:'cycK', KeyO:'cycP2', KeyP:'cycK2',
+                 KeyH:'throw', KeyS:'down', ArrowDown:'down', KeyL:'guard', KeyG:'guard', KeyU:'cycP', KeyI:'cycK', KeyO:'cycP2', KeyP:'cycK2',
                  Digit1:'mv:uppercut', Digit2:'mv:overhand', Digit3:'mv:bodyBlow', Digit4:'mv:palm', Digit5:'mv:elbow', Digit6:'mv:superPunch',
                  Digit7:'mv:teep', Digit8:'mv:roundhouse', Digit9:'mv:axeKick', Digit0:'mv:sweep', Minus:'mv:rearKick', Equal:'mv:stomp' };
 function press(n) {
-  if (n in input) input[n] = 1;
+  if (n in input) { input[n] = 1; if (n === 'guard') buf.hold = T; }
   else if (n === 'ragdoll') ragdollPlayer();
   else if (n.startsWith('mv:')) { spc.key = n.slice(3); spc.t = T; }
   else if (n === 'cycP') { spc.key = MOVES_P[spc.ip++ % MOVES_P.length]; spc.t = T; }
