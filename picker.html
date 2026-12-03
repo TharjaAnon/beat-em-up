@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b0710">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Beat 'Em Up - Body and Face Picker</title>
+<style>
+  html,body{margin:0;background:#0b0710;color:#f3eaf6;font:14px/1.35 system-ui,-apple-system,sans-serif;
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:none;text-size-adjust:none}
+  .wrap{max-width:1180px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 10px) 10px calc(env(safe-area-inset-bottom,0px) + 16px)}
+  h1{font-size:20px;margin:2px 4px 2px;letter-spacing:.01em}
+  .sub{opacity:.7;margin:0 4px 8px;font-size:13px}
+  canvas{display:block;width:100%;border-radius:12px;touch-action:manipulation}
+  #lu{background:#150e1f}
+  .row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;align-items:center}
+  .row .lab{opacity:.65;font-size:12px;margin-right:2px}
+  button{font:700 13px system-ui,-apple-system,sans-serif;color:#fff;background:rgba(255,255,255,.1);border:1.5px solid rgba(255,255,255,.3);
+    border-radius:10px;padding:9px 12px;min-width:44px;touch-action:none;-webkit-user-select:none;user-select:none}
+  button.on,button:active{background:rgba(255,110,160,.55);border-color:#fff}
+  #pvHead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:14px 4px 6px}
+  #pvName{font-size:18px;font-weight:800}
+  #pvDesc{opacity:.75;font-size:13px;margin:0 4px 8px}
+  .ctrl{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+  .ctrl button{padding:14px 4px;font-size:14px}
+  .bp{background:rgba(255,140,100,.28)} .bk{background:rgba(120,170,255,.28)} .br{background:rgba(255,230,120,.22)}
+  .keys{opacity:.5;font-size:12px;margin:10px 4px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Beat 'Em Up &mdash; Style Round 2</h1>
+  <div class="sub">Built on your pick: Body 3, Face D, Clean Cel. Tap one body, one face and one hairstyle. The preview shows your combination.</div>
+  <h3>Body 3 variations</h3><canvas id="lu"></canvas><h3>Face D variations</h3><canvas id="fa"></canvas><h3>Hairstyles</h3><canvas id="ha"></canvas><div id="pick" style="font-weight:800;font-size:16px;margin:8px 4px"></div>
+  <div class="row"><span class="lab">Lineup pose:</span>
+    <button data-m="stand" class="on">Stand</button><button data-m="walk">Walk</button><button data-m="punch">Punch</button><button data-m="kick">Kick</button>
+  </div>
+  <div id="pvHead"><span id="pvName"></span><span><button id="prev">&#8249;</button> <button id="next">&#8250;</button></span></div>
+  <div id="pvDesc"></div>
+  <canvas id="pv"></canvas>
+  <div class="ctrl">
+    <button data-k="left">&#9664;</button><button data-k="right">&#9654;</button>
+    <button data-k="punch" class="bp">PUNCH</button><button data-k="kick" class="bk">KICK</button>
+    <button data-k="round" class="bk">ROUND</button><button data-k="rag" class="br">RAGDOLL</button>
+    <button data-k="self" class="br">R (ME)</button><button data-k="demo" id="bDemo" class="on">DEMO</button>
+  </div>
+  <div class="keys">Keys: A/D walk, J punch (combo), K kick, L roundhouse, R ragdoll opponent, T ragdoll yourself, [ ] or 1-6 switch body, M demo.</div>
+</div>
+<script>
+(() => {
+'use strict';
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const ease = t => t * t * (3 - 2 * t);
+const _mc = {};
+function mix(hex, a) {
+  const k = hex + a; if (_mc[k]) return _mc[k];
+  const n = hex[0] === '#' ? parseInt(hex.slice(1), 16) : hex.match(/\d+/g).reduce((v, x) => v * 256 + +x, 0);
+  let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  const t = a >= 0 ? 255 : 0, w = Math.abs(a);
+  r = Math.round(lerp(r, t, w)); g = Math.round(lerp(g, t, w)); b = Math.round(lerp(b, t, w));
+  return _mc[k] = `rgb(${r},${g},${b})`;
+}
+let ctx = null, T = 0, WORLD_W = 600, PASS = 0, OUTL = '#2a1624';
+
+/* D = bone lengths, B = silhouette widths (same meaning as v0.8),
+   Y = draw style: head size, outline, shading, face/eyes/hair, clothing cut. */
+const B08 = { hipF: 11.4, hipB: 15.2, hipT: -.04, midF: 7.0, midB: 8.2, midT: .18, waistF: 4.6, waistB: 5.2, waistT: .34,
+  ubF: 7.2, ubT: .52, bustF: 18.4, bustB: 6.8, bustT: .68, chestF: 9.0, chestB: 7.0, chestT: .88, shF: 5.4, shB: 5.6, shT: 1.04,
+  hemT: .50, beltT: .15, pantT: -.32, thighA: 12.4, thighB: 7.8, thighBulge: 1.20, shinA: 7.2, shinB: 5.1, shinBulge: 1.16,
+  shortA: 12.4, shortB: 10.6, uarmA: 5.3, uarmB: 4.3, farmA: 4.2, farmB: 3.4, fistR: 4.5, neckA: 4.0, neckB: 3.7,
+  bootShaft: 5.8, bootCuff: 5.4, hemFrac: .34 };
+const B06 = Object.assign({}, B08, { hipF: 9.8, hipB: 10.2, hipT: -.03, midF: 8.2, midB: 8.4, midT: .12, waistF: 7.0, waistB: 6.8, waistT: .27,
+  ubF: 8.8, ubT: .45, bustF: 10.8, bustB: 6.6, bustT: .62, chestF: 7.4, chestB: 7.4, chestT: .88, shF: 4.5, shB: 5.0, shT: 1.03,
+  hemT: .44, beltT: .15, pantT: -.30, thighA: 9.6, thighB: 6.6, thighBulge: 1.12, shinA: 6.4, shinB: 4.7, shinBulge: 1.18,
+  shortA: 10.4, shortB: 9.2, uarmA: 5.0, uarmB: 4.1, farmA: 4.1, farmB: 3.5, fistR: 4.9, neckA: 4.6, neckB: 4.2, hemFrac: .42 });
+const D08 = { thigh: 64, shin: 50, torso: 33, headDist: 26, uarm: 34, farm: 29, foot: 5.5 };
+const b = o => Object.assign({}, B08, o);
+
+const BASE_OUT = { skin:'#ffe0cc', hair:'#3a2418', hair2:'#c98a5a', eye:'#c8506a', top:'#222230', trim:'#e2bc62', under:'#a8243a', bottom:'#2c2838', belt:'#e2bc62',
+  boots:'#22202c', sole:'#f1e6d0', glove:'#262432', sock:'#f4eef2', accent:'#e2bc62', outline:'#3b1f2e' };
+const BASE_D = { thigh:75, shin:64, torso:38, headDist:23, uarm:33, farm:30, foot:6.5 };
+const BASE_B = { hipF:9, hipB:12, waistF:5.6, waistB:6.2, waistT:.34, bustF:11.5, bustB:7.6, bustT:.70, beltT:.18, hemFrac:.42 };
+const BASE_Y = { head:1.04, lw:.7, shade:1, hair:'pony', top:'jacket', bottom:'shorts', legwear:'thigh', bootH:.78, glove:'fingerless', sleeve:'long', blush:.2 };
+const mkStyle = (o, pal, y) => ({ ...o, D:{ ...BASE_D }, B:{ ...BASE_B }, Y:{ ...BASE_Y, ...(y || {}) }, pal });
+const AKP = { hair:'#7a4430', hair2:'#e0a06c', eye:'#b06a28', top:'#f6f4fa', trim:'#2f4a8a', under:'#f6f4fa', bottom:'#34559c', belt:'#7a3a2a', boots:'#d23440', sole:'#f6f2ee', glove:'#c82e3c', accent:'#e8404c' };
+const AKY = { top:'tank', bottom:'skirt', legwear:'none', bootH:.72, sleeve:'none' };
+const body = (n, name, desc, d, b, y) => ({ name:'Body ' + n, label:name, title:name, rar:'', stars:0, elem:['#c8a0e8','#2c1c44'], desc,
+  D:{ ...BASE_D, ...d }, B:{ ...BASE_B, ...b }, Y:{ ...BASE_Y, ...AKY, wl:1, al:1, ...y }, pal:{ ...AKP } });
+const B3D = { thigh:76, shin:66, torso:39 };
+const B3B = { bustF:14.2, bustB:8, waistF:5.2, waistB:5.8, hipF:10.4, hipB:15.2 };
+const v = (n, name, desc, d, b, y) => body(n, name, desc, { ...B3D, ...d }, { ...B3B, ...b }, { wl:1.35, al:1.02, head:1, ...y });
+const STYLES = [
+ v('3A','Your Pick','Body 3 exactly as you chose it.', {}, {}, {}),
+ v('3B','Long Legs','Body 3 with noticeably longer legs.', { thigh:86, shin:76 }, {}, { head:.98 }),
+ v('3C','Hourglass','Narrower waist with wider hips.', {}, { waistF:3.8, waistB:4.4, hipB:17.4, hipF:11 }, { wl:1.42 }),
+ v('3D','Toned','Firmer arms and shoulders with a straighter waist.', { uarm:34 }, { waistF:6.8, waistB:7.4, bustB:9.4, hipB:14.2 }, { al:1.38, wl:1.32 }),
+ v('3E','Plush','Softer, thicker thighs, arms and middle.', { thigh:72, shin:62 }, { waistF:7.8, waistB:8.2, hipB:17, hipF:12.4, bustF:14.8 }, { wl:1.6, al:1.28 }),
+ v('3F','Slender Tall','A lighter, taller take with a smaller head.', { thigh:84, shin:72, torso:40, headDist:25 }, { bustF:12.6, hipB:13.8 }, { wl:1.15, al:.9, head:.92 }),
+];
+const D0 = { shape:0, ew:1, eh:.86, tilt:-.15, brow:-1, lash:.95, mouth:3, blush:.38 };
+const FACE_BASE = { shape:0, ew:1, eh:1, tilt:0, brow:0, bt:.8, lash:1, mouth:0, ey:0, iris:1, blush:.2, lip:null };
+const fc = (name, o) => ({ ...FACE_BASE, ...D0, name, ...o });
+const FACES = [
+ fc('D1  Your Pick', {}),
+ fc('D2  Doe Eyes', { ew:1.12, eh:1.08, ey:.4, iris:1.08 }),
+ fc('D3  Graceful', { shape:1, eh:.72, lash:1.15, mouth:0, blush:.22, lip:'#d86a78' }),
+ fc('D4  Cheerful', { shape:3, eh:.98, tilt:-.04, brow:-1.8, mouth:4, blush:.5 }),
+ fc('D5  Dreamy', { eh:.6, tilt:-.2, brow:-1.3, lash:1.3, mouth:0, ey:.4 }),
+ fc('D6  Confident', { shape:2, eh:.82, tilt:.02, brow:.2, mouth:0, blush:.24, lash:1.2 }),
+];
+const HAIRS = [ ['pony','H1  High Ponytail'], ['long','H2  Long Flowing'], ['twin','H3  Twin Tails'], ['low','H4  Low Ponytail'], ['bun','H5  Top Bun'], ['bob','H6  Short Bob'] ];
+let faceSel = 0, hairSel = 0;
+const FINISH = [ { name:'Clean Cel', line:1, grad:1 }, { name:'Soft Painted', line:.5, grad:2.3, soft:-.38 }, { name:'Bold Comic', line:2.1, grad:0, dark:'#160a12' }, { name:'Flat Minimal', line:0, grad:0 } ];
+let FIN = FINISH[0];
+const RIVAL = { skin:'#f3c9ae', hair:'#2a2438', hair2:'#6a5a8a', eye:'#d04848', top:'#7a2038', trim:'#c8c8d8', under:'#1e1c28', bottom:'#24222e', belt:'#c8c8d8', boots:'#5a1a2c', glove:'#1e1c28', sock:'#1c1a24', accent:'#e04858' };
+let D = BASE_D, B = BASE_B, Y = BASE_Y;
+function use(c) { D = c.st.D; B = c.st.B; Y = { ...c.st.Y, hair: HAIRS[c.hi == null ? hairSel : c.hi][0] }; }
+
+const IDLE = { hx:3, lean:.08, head:-.04, aF1:.72, aF2:1.42, aB1:.32, aB2:1.65, lF1:.14, lF2:.16, lB1:-.10, lB2:.22, bFront:0 };
+const mk = o => Object.assign({}, IDLE, o);
+const POSE_SHOW = mk({ hx:4, lean:.06, head:-.03, aF1:.22, aF2:.85, aB1:-.42, aB2:.7 });
+const POSE_HURT = mk({ lean:-.32, head:.38, hx:-8, aF1:-.3, aF2:.9, aB1:-1.1, aB2:.5, lF1:.35, lF2:.25, lB1:-.38, lB2:.35 });
+const POSE_HURT2 = mk({ lean:.5, head:.3, hx:-4, aF1:.2, aF2:1.2, aB1:-.6, aB2:.9, lF1:.5, lF2:.8, lB1:-.4, lB2:.5 });
+function lerpPose(a, bb, t) { const o = {}; for (const k in IDLE) o[k] = lerp(a[k], bb[k], t); return o; }
+const STRIKE_JAB   = { aF1:1.5, aF2:.05, lean:.28, hx:12, lF1:.66, lF2:.46, lB1:-.5, lB2:.1, head:-.15 };
+const STRIKE_CROSS = { bFront:1, aB1:1.5, aB2:.05, lean:.36, hx:16, aF1:.5, aF2:2.1, lF1:.72, lF2:.6, lB1:-.62, lB2:.32, head:-.18 };
+const STRIKE_HOOK  = { aF1:1.85, aF2:-.1, lean:.48, hx:22, lF1:.85, lF2:.7, lB1:-.72, lB2:.2, aB1:-.6, aB2:.9, head:-.2 };
+const STRIKE_KICK  = { lean:-.40, head:.12, lF1:1.52, lF2:.03, lB1:-.2, lB2:.15, aF1:.1, aF2:.9, aB1:-1.1, aB2:.2, hx:-6 };
+const WIND_KICK    = { lean:-.12, lF1:.95, lF2:1.75, lB1:-.1, lB2:.1, aF1:.4, aF2:1.4, aB1:-.3, aB2:.8, hx:-4 };
+const WIND_ROUND   = { lean:-.22, head:.08, hx:-6, aF1:.30, aF2:1.20, aB1:-.20, aB2:.80, lF1:1.55, lF2:1.90, lB1:-.04, lB2:.10 };
+const STRIKE_ROUND = { lean:-.55, head:.18, hx:-10, aF1:.20, aF2:.70, aB1:-1.30, aB2:.20, lF1:2.00, lF2:.02, lB1:0, lB2:.08 };
+const ATK = {
+  jab:   { dur:.30, hit:[.10,.17], reach:80, kb:140, keys:[[0,{}],[.06,{aF1:.4,aF2:2.3,lean:.05,hx:-3}],[.11,STRIKE_JAB],[.17,STRIKE_JAB],[.30,{}]] },
+  cross: { dur:.34, hit:[.12,.19], reach:84, kb:170, keys:[[0,{}],[.07,{bFront:1,aB1:.1,aB2:2.2,lean:-.02,hx:-6,aF1:1,aF2:1.9}],[.125,STRIKE_CROSS],[.19,STRIKE_CROSS],[.34,{}]] },
+  hook:  { dur:.50, hit:[.20,.28], reach:88, kb:300, strong:true, keys:[[0,{}],[.10,{aF1:-.9,aF2:.9,lean:-.12,hx:-8,lF1:.5,lF2:.9,lB1:-.5,lB2:.5}],[.21,STRIKE_HOOK],[.29,STRIKE_HOOK],[.50,{}]] },
+  kick:  { dur:.56, hit:[.18,.28], reach:104, kb:320, strong:true, keys:[[0,{}],[.12,WIND_KICK],[.20,STRIKE_KICK],[.30,STRIKE_KICK],[.56,{}]] },
+  round: { dur:.64, hit:[.22,.32], reach:108, kb:420, launch:true, keys:[[0,{}],[.12,WIND_ROUND],[.22,STRIKE_ROUND],[.32,STRIKE_ROUND],[.64,{}]] },
+};
+function sampleKeys(keys, t) {
+  if (t <= keys[0][0]) return mk(keys[0][1]);
+  for (let i = 1; i < keys.length; i++) if (t <= keys[i][0]) { const a = keys[i-1], c = keys[i]; return lerpPose(mk(a[1]), mk(c[1]), ease((t - a[0]) / (c[0] - a[0]))); }
+  return mk(keys[keys.length-1][1]);
+}
+function walkPose(ph) {
+  const leg = p => ({ h: .40 * Math.sin(p), k: .14 + .72 * Math.max(0, Math.cos(p)) * (.55 + .45 * Math.cos(p)) });
+  const f = leg(ph), bk = leg(ph + Math.PI);
+  return mk({ lean:.2, head:-.08, lF1:f.h, lF2:f.k, lB1:bk.h, lB2:bk.k, aF1:.75 - .35*Math.sin(ph), aF2:1.6, aB1:.45 + .3*Math.sin(ph), aB2:1.9 });
+}
+
+function solveFK(c) {
+  use(c);
+  const S = c.S, f = c.face, p = c.pose;
+  const dir = a => ({ x: Math.sin(a) * f, y: Math.cos(a) });
+  const pel = { x: p.hx * f * S, y: 0 };
+  const neck = { x: pel.x + Math.sin(p.lean) * f * D.torso * S, y: -Math.cos(p.lean) * D.torso * S };
+  const ha = p.lean + p.head;
+  const head = { x: neck.x + Math.sin(ha) * f * D.headDist * S, y: neck.y - Math.cos(ha) * D.headDist * S };
+  const arm = (a1, a2) => { const d1 = dir(a1), e = { x: neck.x + d1.x * D.uarm * S, y: neck.y + d1.y * D.uarm * S }; const d2 = dir(a1 + a2);
+    return [e, { x: e.x + d2.x * D.farm * S, y: e.y + d2.y * D.farm * S }]; };
+  const leg = (l1, l2) => { const d1 = dir(l1), k = { x: pel.x + d1.x * D.thigh * S, y: d1.y * D.thigh * S }; const d2 = dir(l1 - l2);
+    return [k, { x: k.x + d2.x * D.shin * S, y: k.y + d2.y * D.shin * S }]; };
+  const [elF, haF] = arm(p.aF1, p.aF2), [elB, haB] = arm(p.aB1, p.aB2);
+  const [knF, anF] = leg(p.lF1, p.lF2), [knB, anB] = leg(p.lB1, p.lB2);
+  const low = Math.max(anF.y, anB.y) + D.foot * S;
+  const ox = c.x, oy = c.y - c.z - low;
+  const J = { pelvis:pel, neck, head, elF, haF, elB, haB, knF, anF, knB, anB };
+  for (const k in J) J[k] = { x: J[k].x + ox, y: J[k].y + oy };
+  J.toeF = toeFK(J.knF, J.anF, f); J.toeB = toeFK(J.knB, J.anB, f);
+  return J;
+}
+function toeFK(kn, an, f) { const dx = an.x - kn.x, dy = an.y - kn.y, L = Math.hypot(dx, dy) || 1; return { x: f * dy / L, y: -f * dx / L }; }
+
+const RP = { pelvis:0, neck:1, head:2, elF:3, haF:4, elB:5, haB:6, knF:7, anF:8, knB:9, anB:10 };
+const R_RADIUS = [8, 8, 13, 4, 5, 4, 5, 5, 5, 5, 5];
+const R_VEL = [1, 1, 1.25, .9, .75, .9, .75, .8, .5, .8, .5];
+const RH = 1 / 120;
+function makeRagdoll(c, dir, power, up) {
+  use(c);
+  const J = c.joints, S = c.S;
+  const names = ['pelvis','neck','head','elF','haF','elB','haB','knF','anF','knB','anB'];
+  const pts = names.map((n, i) => {
+    const p = J[n];
+    const vx = (c.vx + dir * power) * R_VEL[i] + rnd(-30, 30) * S;
+    const vy = -up * (i === 2 ? 1.1 : i >= 7 ? .75 : 1) + rnd(-30, 30) * S;
+    return { x: p.x, y: p.y, px: p.x - vx * RH, py: p.y - vy * RH, r: R_RADIUS[i] * S * (i === 2 ? Y.head : 1) };
+  });
+  pts[RP.head].px -= dir * 3.2 * S; pts[RP.anF].px += dir * 2.4 * S; pts[RP.anB].px += dir * 2.4 * S;
+  const L = { torso: D.torso * S, head: D.headDist * S, ua: D.uarm * S, fa: D.farm * S, th: D.thigh * S, sh: D.shin * S };
+  return { pts, S, face: c.face, floor: c.y, acc: 0, t: 0, L, dustCd: 0,
+    sticks: [[1,0,L.torso],[2,1,L.head],[3,1,L.ua],[4,3,L.fa],[5,1,L.ua],[6,5,L.fa],[7,0,L.th],[8,7,L.sh],[9,0,L.th],[10,9,L.sh]],
+    mins: [[2,0,L.torso + L.head * .55],[8,0,(L.th + L.sh) * .28],[10,0,(L.th + L.sh) * .28],[4,1,L.ua * .35],[6,1,L.ua * .35],[8,10,7 * S],[7,9,8 * S],[4,6,6 * S]] };
+}
+function stepRagdoll(r, h) {
+  const pts = r.pts, G = 2000 * r.S, imp = new Array(pts.length);
+  for (let i = 0; i < pts.length; i++) { const p = pts[i]; const vx = (p.x - p.px) * .999, vy = (p.y - p.py) * .999;
+    p.px = p.x; p.py = p.y; p.x += vx; p.y += vy + G * h * h; imp[i] = p.y - p.py; }
+  const fl = r.floor;
+  for (let it = 0; it < 8; it++) {
+    for (const [a, c, len] of r.sticks) { const A = pts[a], Bq = pts[c]; let dx = Bq.x - A.x, dy = Bq.y - A.y;
+      const d = Math.hypot(dx, dy) || .0001, k = (d - len) / d * .5; dx *= k; dy *= k; A.x += dx; A.y += dy; Bq.x -= dx; Bq.y -= dy; }
+    for (const [a, c, len] of r.mins) { const A = pts[a], Bq = pts[c]; let dx = Bq.x - A.x, dy = Bq.y - A.y; const d = Math.hypot(dx, dy) || .0001;
+      if (d < len) { const k = (d - len) / d * .5; dx *= k; dy *= k; A.x += dx; A.y += dy; Bq.x -= dx; Bq.y -= dy; } }
+    const P = pts[0], N = pts[1]; let tx = N.x - P.x, ty = N.y - P.y; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+    const fx = -ty * r.face, fy = tx * r.face;
+    bend(pts[0], pts[7], pts[8], fx, fy, 1); bend(pts[0], pts[9], pts[10], fx, fy, 1);
+    bend(pts[1], pts[3], pts[4], fx, fy, -1); bend(pts[1], pts[5], pts[6], fx, fy, -1);
+    for (const p of pts) { if (p.y > fl - p.r) p.y = fl - p.r; if (p.x < 14) p.x = 14; else if (p.x > WORLD_W - 14) p.x = WORLD_W - 14; }
+  }
+  for (let i = 0; i < pts.length; i++) { const p = pts[i];
+    if (p.y >= fl - p.r - .01) {
+      if (imp[i] > 1.2 * r.S) { if (imp[i] / h > 520 * r.S && i <= 2 && r.dustCd <= 0) { r.dustCd = .12; dust(p.x, fl, Math.min(1, imp[i] / h / 1200 / r.S)); }
+        p.py = p.y + imp[i] * .38; } else p.py = p.y;
+      p.px = p.x - (p.x - p.px) * .86; } }
+}
+function bend(root, knee, end, fx, fy, sign) {
+  const mx = (root.x + end.x) / 2, my = (root.y + end.y) / 2, off = ((knee.x - mx) * fx + (knee.y - my) * fy) * sign;
+  if (off < -1.5) { const k = (-off - 1.5) * .35 * sign; knee.x += fx * k; knee.y += fy * k; end.x -= fx * k * .5; end.y -= fy * k * .5; }
+}
+function ragJoints(r) {
+  const p = r.pts;
+  const J = { pelvis:p[0], neck:p[1], head:p[2], elF:p[3], haF:p[4], elB:p[5], haB:p[6], knF:p[7], anF:p[8], knB:p[9], anB:p[10] };
+  let tx = p[1].x - p[0].x, ty = p[1].y - p[0].y; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+  const fx = -ty * r.face, fy = tx * r.face;
+  const toe = (k, a) => { const dx = a.x - k.x, dy = a.y - k.y, L = Math.hypot(dx, dy) || 1; let x = dy / L, y = -dx / L; if (x * fx + y * fy < 0) { x = -x; y = -y; } return { x, y }; };
+  J.toeF = toe(p[7], p[8]); J.toeB = toe(p[9], p[10]);
+  return J;
+}
+
+function smoothClosed(c, pts) {
+  const n = pts.length; c.beginPath();
+  c.moveTo((pts[n-1].x + pts[0].x) / 2, (pts[n-1].y + pts[0].y) / 2);
+  for (let i = 0; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n]; c.quadraticCurveTo(p.x, p.y, (p.x + q.x) / 2, (p.y + q.y) / 2); }
+  c.closePath();
+}
+function sg(x0, y0, x1, y1, col, hi, lo) {
+  const k = Y.shade; if (k <= 0.01) return col;
+  const g = ctx.createLinearGradient(x0, y0, x1, y1);
+  g.addColorStop(0, mix(col, Math.min(.6, (hi == null ? .25 : hi) * k)));
+  g.addColorStop(.5, col);
+  g.addColorStop(1, mix(col, -Math.min(.6, (lo == null ? .3 : lo) * k)));
+  return g;
+}
+function limb(c, A, Bp, ra, rb, col, o) {
+  o = o || {};
+  const dx = Bp.x - A.x, dy = Bp.y - A.y, L = Math.hypot(dx, dy) || 1;
+  const ux = dx / L, uy = dy / L; let nx = -uy, ny = ux;
+  const th = Math.atan2(dy, dx), bulge = o.bulge || 1.08;
+  const cc = 2 * ((ra + rb) / 2) * bulge - (ra + rb) / 2;
+  const mx = (A.x + Bp.x) / 2, my = (A.y + Bp.y) / 2;
+  const path = () => { c.beginPath();
+    c.moveTo(A.x + nx * ra, A.y + ny * ra);
+    c.quadraticCurveTo(mx + nx * cc, my + ny * cc, Bp.x + nx * rb, Bp.y + ny * rb);
+    if (o.flatB) c.lineTo(Bp.x - nx * rb, Bp.y - ny * rb); else c.arc(Bp.x, Bp.y, rb, th + Math.PI / 2, th - Math.PI / 2, true);
+    c.quadraticCurveTo(mx - nx * cc, my - ny * cc, A.x - nx * ra, A.y - ny * ra);
+    if (o.flatA) c.lineTo(A.x + nx * ra, A.y + ny * ra); else c.arc(A.x, A.y, ra, th - Math.PI / 2, th + Math.PI / 2, true);
+    c.closePath(); };
+  path();
+  if (PASS === 1) { c.fillStyle = OUTL; c.strokeStyle = OUTL; c.lineWidth *= 1.3; c.fill(); c.stroke(); return; }
+  if (nx * .35 + ny * -.9 < 0) { nx = -nx; ny = -ny; }
+  const r = Math.max(ra, rb);
+  c.fillStyle = o.flat ? col : sg(mx + nx * r, my + ny * r, mx - nx * r, my - ny * r, col, .28, .32); c.fill();
+  if (Y.toon && !o.noLine && !o.flat) {
+    c.save(); c.clip(); c.fillStyle = mix(col, -.085); c.beginPath();
+    c.moveTo(A.x - nx * ra * .25, A.y - ny * ra * .25); c.lineTo(Bp.x - nx * rb * .25, Bp.y - ny * rb * .25);
+    c.lineTo(Bp.x - nx * rb * 3, Bp.y - ny * rb * 3); c.lineTo(A.x - nx * ra * 3, A.y - ny * ra * 3); c.fill(); c.restore(); path();
+  }
+  if (Y.rim && !o.noLine && L > 6) {
+    c.save(); c.strokeStyle = mix(col, .55); c.globalAlpha *= .55; c.lineWidth = Math.max(.8, ra * .22);
+    c.beginPath(); c.moveTo(A.x + nx * ra * .55 + ux * ra * .3, A.y + ny * ra * .55 + uy * ra * .3);
+    c.quadraticCurveTo(mx + nx * cc * .62, my + ny * cc * .62, Bp.x + nx * rb * .5 - ux * rb * .4, Bp.y + ny * rb * .5 - uy * rb * .4); c.stroke(); c.restore(); path();
+  }
+  if (PASS === 2) {
+    if (o.cuff) { c.save(); c.strokeStyle = mix(col, -.42); c.lineWidth = Math.max(.9, Math.min(ra, rb) * .28); c.lineCap = 'butt'; c.beginPath();
+      const E = o.flatB ? Bp : A, r = o.flatB ? rb : ra; c.moveTo(E.x + nx * r, E.y + ny * r); c.lineTo(E.x - nx * r, E.y - ny * r); c.stroke(); c.restore(); }
+  } else if (!o.noLine) c.stroke();
+}
+const lp = (a, bq, t) => ({ x: lerp(a.x, bq.x, t), y: lerp(a.y, bq.y, t) });
+
+function mkSpring() { return { x: 0, y: 0, vx: 0, vy: 0, ax: 0, ay: 0, pax: 0, pay: 0, init: false }; }
+function stepSpring(s, ax, ay, dt, k, zeta, maxD) {
+  if (!s.init) { s.x = s.pax = ax; s.y = s.pay = ay; s.vx = s.vy = 0; s.init = true; }
+  const il = dt > 1e-5 ? 1 / dt : 0;
+  const avx = clamp((ax - s.pax) * il, -2500, 2500), avy = clamp((ay - s.pay) * il, -2500, 2500);
+  s.pax = ax; s.pay = ay; s.ax = ax; s.ay = ay;
+  const w = Math.sqrt(k), c2 = 2 * zeta * w;
+  const steps = Math.max(1, Math.ceil(dt / (1 / 240))), h = dt / steps;
+  for (let i = 0; i < steps; i++) {
+    const fx = -k * (s.x - ax) - c2 * (s.vx - avx), fy = -k * (s.y - ay) - c2 * (s.vy - avy);
+    s.vx += fx * h; s.vy += fy * h; s.x += s.vx * h; s.y += s.vy * h;
+  }
+  const ox = s.x - ax, oy = s.y - ay, m = Math.hypot(ox, oy);
+  if (m > maxD) { const ux = ox / m, uy = oy / m; s.x = ax + ux * maxD; s.y = ay + uy * maxD;
+    let rx = s.vx - avx, ry = s.vy - avy; const dot = rx * ux + ry * uy; if (dot > 0) { rx -= ux * dot * 1.3; ry -= uy * dot * 1.3; }
+    s.vx = avx + rx; s.vy = avy + ry; }
+}
+const sOff = (s, g) => ({ x: (s.x - s.ax) * g, y: (s.y - s.ay) * g });
+const makeJig = () => ({ bust: mkSpring(), belly: mkSpring(), hip: mkSpring(), hemF: mkSpring(), hemB: mkSpring(), lock: mkSpring() });
+function resetJig(c) { c.jig = makeJig(); c.hair.init = false; c.hair2.init = false; if (c.sash) c.sash.init = false; }
+function jigKick(c, vx, vy, k) { k = k || 1; for (const key in c.jig) { const s = c.jig[key]; s.vx += vx * k; s.vy += vy * k; }
+  kickChain(c.hair, vx * k, vy * k); kickChain(c.hair2, vx * k, vy * k); if (c.sash) kickChain(c.sash, vx * k, vy * k); }
+function torsoFrame(J, f, S) {
+  let tx = J.neck.x - J.pelvis.x, ty = J.neck.y - J.pelvis.y; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+  const front = { x: -ty * f, y: tx * f };
+  return { front, P: (t, s) => ({ x: J.pelvis.x + (J.neck.x - J.pelvis.x) * t + front.x * s * S, y: J.pelvis.y + (J.neck.y - J.pelvis.y) * t + front.y * s * S }) };
+}
+const headAngleOf = J => Math.atan2(J.head.x - J.neck.x, -(J.head.y - J.neck.y));
+function updateJig(c, dt) {
+  if (dt <= 0) return; use(c);
+  const J = c.joints, S = c.S, jg = c.jig, F = torsoFrame(J, c.face, S), hf = Y.bottom === 'skirt' ? .5 : B.hemFrac;
+  let a = F.P(B.bustT, B.bustF); stepSpring(jg.bust, a.x, a.y, dt, 330, .13, 8 * S);
+  a = F.P(B.waistT, B.waistF);   stepSpring(jg.belly, a.x, a.y, dt, 270, .20, 5 * S);
+  a = F.P(0, -B.hipB * .75);     stepSpring(jg.hip, a.x, a.y, dt, 240, .17, 7 * S);
+  a = lp(J.pelvis, J.knF, hf);   stepSpring(jg.hemF, a.x, a.y, dt, 200, .16, 10 * S);
+  a = lp(J.pelvis, J.knB, hf);   stepSpring(jg.hemB, a.x, a.y, dt, 200, .16, 10 * S);
+  a = ponyLocalToWorld(c, headAngleOf(J), -4, 12); stepSpring(jg.lock, a.x, a.y, dt, 150, .12, 11 * S);
+  updateHair(c, dt); updateSash(c, dt);
+}
+function lockOffset(c, ang) {
+  const s = c.jig.lock, k = 1.3 / (c.S * Y.head), ox = (s.x - s.ax) * k, oy = (s.y - s.ay) * k, ca = Math.cos(ang), sa = Math.sin(ang);
+  return { x: (ox * ca + oy * sa) * c.face, y: -ox * sa + oy * ca };
+}
+
+const PONY_N = 8, SASH_N = 6;
+function makeChain(n) { const a = []; for (let i = 0; i < n; i++) a.push({ x: 0, y: 0, px: 0, py: 0 }); return { pts: a, init: false }; }
+function kickChain(ch, vx, vy) { const n = ch.pts.length; for (let i = 1; i < n; i++) { const p = ch.pts[i], w = i / n; p.px -= vx / 60 * w * .6; p.py -= vy / 60 * w * .6; } }
+function stepChain(ch, root, dt, o) {
+  const h = ch.pts, n = h.length, fr = dt * 60, damp = Math.pow(o.damp, fr);
+  if (!ch.init) { for (let i = 0; i < n; i++) { const t = o.rest(i); h[i].x = h[i].px = t.x; h[i].y = h[i].py = t.y; } ch.init = true; }
+  h[0].x = root.x; h[0].y = root.y; h[0].px = root.x; h[0].py = root.y;
+  const lim = 60 * o.S;
+  for (let i = 1; i < n; i++) { const p = h[i];
+    const vx = clamp((p.x - p.px) * damp, -lim, lim), vy = clamp((p.y - p.py) * damp, -lim, lim);
+    p.px = p.x; p.py = p.y; p.x += vx; p.y += vy + o.grav * fr * fr;
+    const tg = o.rest(i), k = o.kRest * (1 - i / n) * fr; p.x += (tg.x - p.x) * k; p.y += (tg.y - p.y) * k; }
+  for (let it = 0; it < 4; it++) for (let i = 1; i < n; i++) {
+    const a = h[i-1], bq = h[i]; let dx = bq.x - a.x, dy = bq.y - a.y; const d = Math.hypot(dx, dy) || .001, k = (d - o.seg) / d;
+    if (i === 1) { bq.x -= dx * k; bq.y -= dy * k; } else { a.x += dx * k * .5; a.y += dy * k * .5; bq.x -= dx * k * .5; bq.y -= dy * k * .5; } }
+}
+function ponyLocalToWorld(c, ang, lx, ly) {
+  const S = c.S * c.st.Y.head, J = c.joints, ca = Math.cos(ang), sa = Math.sin(ang);
+  const x = c.face * lx * S, y = ly * S;
+  return { x: J.head.x + x * ca - y * sa, y: J.head.y + x * sa + y * ca };
+}
+function updateHair(c, dt) {
+  if (Y.hair === 'fluffy' || Y.hair === 'bun' || Y.hair === 'bob') return;
+  const S = c.S * Y.head, ang = headAngleOf(c.joints);
+  const run = (ch, x, y, sx, sy, seg, grav) => stepChain(ch, ponyLocalToWorld(c, ang, x, y), dt, { S, seg: seg * S, grav: grav * S, damp: .945, kRest: .07, rest: i => ponyLocalToWorld(c, ang, x - i * sx - Math.sin(i / 7 * Math.PI) * 9 + (i > 5 ? (i - 5) * 3 : 0), y + i * sy - (i < 3 ? (3 - i) * i * 1.2 : 4)) });
+  if (Y.hair === 'long') run(c.hair, -9, -8, 2.3, 9, 10, .5);
+  else if (Y.hair === 'twin') { run(c.hair, -12, -13, 3.6, 8, 9, .55); run(c.hair2, 7, -17, 6.2, 6, 8.6, .45); }
+  else if (Y.hair === 'low') run(c.hair, -13, 4, 2.2, 8.4, 9, .6);
+  else run(c.hair, -12.5, -15, 3.8, 7.4, 10, .55);
+}
+function updateSash(c, dt) {
+  if (!c.sash) return;
+  const S = c.S, F = torsoFrame(c.joints, c.face, S), root = Y.sash === 'neck' ? F.P(1.0, -4.5) : F.P(B.beltT, -B.hipB * .7);
+  stepChain(c.sash, root, dt, { S, seg: 5.4 * S, grav: .55 * S, damp: .95, kRest: .05,
+    rest: i => ({ x: root.x - F.front.x * i * 5 * S, y: root.y - F.front.y * i * 5 * S + i * 2.6 * S }) });
+}
+/* ---------- renderer ---------- */
+const ink = col => FIN.dark || mix(col, FIN.soft || -.58);
+function trace(pts) { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); }
+/* paint the current path: outline underneath, flat fill, optional clipped details */
+function paint(path, col, lw, inner, line) {
+  path(); ctx.strokeStyle = line || ink(col); ctx.lineWidth = lw * 2 * FIN.line + .01; ctx.stroke(); ctx.fillStyle = col; ctx.fill();
+  ctx.save(); path(); ctx.clip(); if (inner) inner();
+  const g = ctx.createLinearGradient(ctx.gx - 14 * ctx.gs * ctx.face, 0, ctx.gx + 14 * ctx.gs * ctx.face, 0); g.addColorStop(0, 'rgba(60,10,70,.16)'); g.addColorStop(.55, 'rgba(60,10,70,0)'); g.addColorStop(1, 'rgba(255,240,225,.2)'); ctx.globalAlpha *= Math.min(1, FIN.grad); for (let i = 0; i < Math.ceil(FIN.grad); i++) { path(); ctx.fillStyle = g; ctx.fill(); } ctx.restore();
+}
+/* one continuous limb through root-joint-end; prof = [t(0..2), frontWidth, backWidth] */
+function tube(A, J, E, prof, t0, t1, grow) {
+  const S = ctx.S, r = .22;
+  const a = lp(J, A, r), e = lp(J, E, r);
+  const at = t => { if (t < 1 - r) return lp(A, J, t); if (t > 1 + r) return lp(J, E, t - 1);
+    const u = (t - (1 - r)) / (2 * r); return lp(lp(a, J, u), lp(J, e, u), u); };
+  const wid = t => { let i = 0; while (i < prof.length - 2 && t > prof[i+1][0]) i++; const p = prof[i], q = prof[i+1], u = ease(clamp((t - p[0]) / (q[0] - p[0]), 0, 1));
+    return [lerp(p[1], q[1], u) + grow, lerp(p[2], q[2], u) + grow]; };
+  const L = [], R = [], N = 30;
+  for (let i = 0; i <= N; i++) { const t = lerp(t0, t1, i / N), p = at(t), m = at(Math.max(0, t - .03)), n = at(Math.min(2, t + .03));
+    let dx = n.x - m.x, dy = n.y - m.y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d; const w0 = wid(t), mul = prof === ARM ? Y.al : (prof === LEG || prof === PANT) ? Y.wl : 1, w = [(w0[0] - grow) * mul + grow, (w0[1] - grow) * mul + grow], f = ctx.face;
+    const nx = dy * f, ny = -dx * f; L.push({ x: p.x + nx * w[0] * S, y: p.y + ny * w[0] * S }); R.push({ x: p.x - nx * w[1] * S, y: p.y - ny * w[1] * S }); }
+  return { L, R, path: () => { trace(L.concat(R.slice().reverse())); if (t0 === 0) { const m = lp(L[0], R[0], .5), k = lp(A, J, -.13);
+    ctx.moveTo(L[0].x, L[0].y); const c1 = { x: L[0].x + k.x - A.x, y: L[0].y + k.y - A.y }, c2 = { x: R[0].x + k.x - A.x, y: R[0].y + k.y - A.y };
+    if ((L[0].x - m.x) * (J.y - A.y) * ctx.face - (L[0].y - m.y) * (J.x - A.x) * ctx.face > 0) { ctx.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, R[0].x, R[0].y); ctx.closePath(); }
+    else { ctx.moveTo(R[0].x, R[0].y); ctx.bezierCurveTo(c2.x, c2.y, c1.x, c1.y, L[0].x, L[0].y); ctx.closePath(); } } } };
+}
+function drawTube(A, J, E, prof, col, o) {
+  o = o || {}; const S = ctx.S, t0 = o.t0 || 0, t1 = o.t1 == null ? 2 : o.t1, g = o.grow || 0;
+  const T_ = tube(A, J, E, prof, t0, t1, g), back = T_.R;
+  paint(() => { T_.path(); }, col, Y.lw * S, () => {
+    const mid = T_.L.map((p, i) => lp(p, back[i], .62));
+    trace(mid.concat(back.slice().reverse())); ctx.fillStyle = mix(col, -.13); ctx.fill();
+    if (o.gloss) { ctx.strokeStyle = mix(col, .38); ctx.lineWidth = 1.2 * S; ctx.beginPath();
+      T_.L.forEach((p, i) => { const q = lp(p, back[i], .2); if (i > 3 && i < 27) i === 4 ? ctx.moveTo(q.x, q.y) : ctx.lineTo(q.x, q.y); }); ctx.stroke(); }
+  });
+  if (o.band) { const n = o.bandEnd ? T_.L.length - 2 : 1; ctx.strokeStyle = o.band; ctx.lineWidth = 2 * S; ctx.beginPath(); ctx.moveTo(T_.L[n].x, T_.L[n].y); ctx.lineTo(back[n].x, back[n].y); ctx.stroke(); }
+}
+const LEG = [[0,8.2,9.6],[.25,8.6,9],[.65,6.3,6.4],[.95,4,4.2],[1.05,4.4,4],[1.3,4.3,7],[1.62,3.4,4.7],[1.9,2.3,2.5],[2,2.5,2.7]];
+const PANT = [[0,9,10.6],[.4,8.2,8.2],[.95,5.8,5.8],[1.3,5.6,7.2],[1.7,5,5.6],[2,4.8,5]];
+const ARM = [[0,4.2,4.2],[.3,4.4,4.2],[.9,3,3],[1.15,3.8,3.9],[1.5,3.3,3.3],[2,2.2,2.2]];
+
+function hairShape(ch, S, w0, col, col2) {
+  const h = ch.pts, n = h.length, L = [], R = [];
+  for (let i = 0; i < n; i++) { const a = h[Math.max(0, i - 1)], q = h[Math.min(n - 1, i + 1)]; let dx = q.x - a.x, dy = q.y - a.y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
+    const t = i / (n - 1), w = w0 * S * (t < .35 ? .5 + t * 1.43 : 1 - (t - .35) * 1.25);
+    L.push({ x: h[i].x - dy * w, y: h[i].y + dx * w }); R.push({ x: h[i].x + dy * w, y: h[i].y - dx * w }); }
+  const e = h[n-1], p = h[n-2], tip = k => ({ x: e.x + (e.x - p.x) * k, y: e.y + (e.y - p.y) * k });
+  const path = () => { ctx.beginPath(); ctx.moveTo(L[0].x, L[0].y);
+    for (let i = 1; i < n - 1; i++) { const m = lp(L[i], L[i+1], .5); ctx.quadraticCurveTo(L[i].x, L[i].y, m.x, m.y); }
+    const t1 = tip(1.5), t2 = tip(.7); ctx.quadraticCurveTo(L[n-1].x, L[n-1].y, t1.x, t1.y); ctx.lineTo(e.x, e.y); ctx.lineTo(lp(R[n-1], t2, .8).x, lp(R[n-1], t2, .8).y); ctx.lineTo(R[n-1].x, R[n-1].y);
+    for (let i = n - 2; i > 0; i--) { const m = lp(R[i], R[i-1], .5); ctx.quadraticCurveTo(R[i].x, R[i].y, m.x, m.y); }
+    ctx.lineTo(R[0].x, R[0].y); ctx.closePath(); };
+  const g = ctx.createLinearGradient(h[0].x, h[0].y, e.x, e.y); g.addColorStop(0, col); g.addColorStop(.55, col); g.addColorStop(1, mix(col2, -.08));
+  path(); ctx.strokeStyle = ink(col); ctx.lineWidth = Y.lw * S * 2 * FIN.line + .01; ctx.stroke(); ctx.fillStyle = g; ctx.fill();
+  ctx.save(); path(); ctx.clip();
+  for (const [k, c_, w] of [[.78, mix(col, -.25), 3.4], [.3, col2, 1.7], [.52, mix(col, -.3), .8]]) { ctx.strokeStyle = c_; ctx.lineWidth = w * S; ctx.beginPath();
+    for (let i = 1; i < n; i++) { const q = lp(L[i], R[i], k); i === 1 ? ctx.moveTo(q.x, q.y) : ctx.lineTo(q.x, q.y); } ctx.stroke(); }
+  ctx.restore();
+}
+
+function drawHand(el, ha, o, front) {
+  const S = ctx.S, a = Math.atan2(ha.y - el.y, ha.x - el.x), col = (Y.glove === 'fingerless' || Y.glove === 'long') ? o.glove : o.skin;
+  ctx.save(); ctx.translate(ha.x, ha.y); ctx.rotate(a); ctx.scale(S, S * ctx.face);
+  const fist = () => { ctx.beginPath(); ctx.moveTo(-1.5, -2.7); ctx.quadraticCurveTo(2, -4.6, 5.6, -3.4); ctx.quadraticCurveTo(7.8, -1.6, 7.2, 1.4); ctx.quadraticCurveTo(6.4, 3.8, 3, 3.8); ctx.quadraticCurveTo(0, 3.8, -1.5, 2.4); ctx.closePath(); };
+  paint(fist, col, Y.lw, () => { ctx.fillStyle = o.skin; ctx.fillRect(4.4, -6, 6, 12); ctx.strokeStyle = ink(o.skin); ctx.lineWidth = .45;
+    for (const y of [-1.4, .6, 2.4]) { ctx.beginPath(); ctx.moveTo(4.6, y); ctx.lineTo(7.8, y); ctx.stroke(); } });
+  paint(() => { ctx.beginPath(); ctx.ellipse(3, -2.5, 2.7, 1.35, .38, 0, TAU); }, o.skin, Y.lw * .6);
+  ctx.restore();
+}
+
+function drawBoot(kn, an, toe, o) {
+  const S = ctx.S, dx = an.x - kn.x, dy = an.y - kn.y, d = Math.hypot(dx, dy) || 1, sneaker = Y.bootH < .2;
+  ctx.save(); ctx.transform(toe.x * S, toe.y * S, dx / d * S, dy / d * S, an.x, an.y);
+  const shoe = () => { ctx.beginPath(); ctx.moveTo(-2.9, -4); ctx.quadraticCurveTo(-4.8, 1, -4.4, 6.2); ctx.lineTo(12, 6.2); ctx.quadraticCurveTo(15.2, 5.8, 13.8, 3.4); ctx.quadraticCurveTo(10, 1.4, 6, .6); ctx.quadraticCurveTo(3.2, -1, 2.7, -4); ctx.closePath(); };
+  paint(shoe, o.boots, Y.lw, () => { ctx.fillStyle = mix(o.boots, -.18); ctx.fillRect(-7, 2.6, 24, 5); ctx.fillStyle = o.sole; ctx.fillRect(-7, 4.5, 24, 3);
+    ctx.strokeStyle = mix(o.boots, .45); ctx.lineWidth = .9; ctx.beginPath(); ctx.moveTo(7, 1.8); ctx.quadraticCurveTo(10.4, 2, 12.2, 3.4); ctx.stroke(); });
+  if (!sneaker) paint(() => { ctx.beginPath(); ctx.moveTo(-4.4, 6); ctx.lineTo(-.8, 6); ctx.lineTo(-1.6, 8); ctx.lineTo(-4, 8); ctx.closePath(); }, o.boots, Y.lw * .6);
+  ctx.restore();
+}
+
+function drawLeg(hip, kn, an, toe, o, far) {
+  const S = ctx.S, skin = far ? mix(o.skin, -.1) : o.skin, sh = c_ => far ? mix(c_, -.16) : c_;
+  if (Y.bottom === 'pants') {
+    drawTube(hip, kn, an, LEG, skin, { t0: 1.5 });
+    const cut = Y.bootH < .2 ? 1.86 : 1.7;
+    drawTube(hip, kn, an, PANT, sh(o.bottom), { t1: cut });
+    if (Y.top === 'overall') drawTube(hip, kn, an, PANT, sh(mix(o.bottom, .35)), { t0: cut - .13, t1: cut, grow: .9 });
+  } else {
+    drawTube(hip, kn, an, LEG, skin, { gloss: !far });
+    if (Y.legwear === 'thigh') drawTube(hip, kn, an, LEG, sh(o.sock), { t0: .52, grow: .35, band: sh(o.accent), gloss: !far });
+    if (Y.legwear === 'tights') drawTube(hip, kn, an, LEG, sh(o.sock), { grow: .2, gloss: !far });
+    if (Y.bottom === 'shorts') drawTube(hip, kn, an, LEG, sh(o.bottom), { t1: .36, grow: 1, band: sh(o.trim), bandEnd: true });
+  }
+  if (Y.bootH >= .2) {
+    drawTube(hip, kn, an, LEG, sh(o.boots), { t0: 2 - Y.bootH, grow: 1.1, band: sh(o.accent), gloss: !far });
+    ctx.strokeStyle = sh(mix(o.sole, -.05)); ctx.lineWidth = .8 * S;
+    for (let t = 2 - Y.bootH + .12; t < 1.9; t += .13) { const q = tube(hip, kn, an, LEG, t, t + .09, .7);
+      ctx.beginPath(); ctx.moveTo(q.L[0].x, q.L[0].y); ctx.lineTo(lp(q.L[29], q.R[0], .28).x, lp(q.L[29], q.R[0], .28).y); ctx.stroke(); }
+  }
+  drawBoot(kn, an, toe, { ...o, boots: sh(o.boots) });
+}
+
+function drawArm(sh_, el, ha, o, far) {
+  const k = c_ => far ? mix(c_, -.14) : c_, p = { ...o, skin: k(o.skin), glove: k(o.glove) };
+  drawTube(sh_, el, ha, ARM, p.skin);
+  if (Y.sleeve === 'puff') drawTube(sh_, el, ha, ARM, k(o.top), { t1: .62, grow: 2.8, band: k(o.trim), bandEnd: true });
+  if (Y.sleeve === 'bell') { const m = lp(sh_, el, .6); drawTube(m, el, lp(el, ha, .85), [[0,4.8,4.8],[1,6,6],[2,10,12]], k(o.top), { band: k(o.trim), bandEnd: true }); }
+  if (Y.sleeve === 'long') { drawTube(sh_, el, ha, ARM, k(o.top), { t1: 1.55, grow: 1.15 }); drawTube(sh_, el, ha, ARM, k(o.trim), { t0: 1.4, t1: 1.58, grow: 1.7 }); }
+  if (Y.glove === 'long') drawTube(sh_, el, ha, ARM, p.glove, { t0: .75, grow: .35, band: k(o.accent), gloss: true });
+  else if (Y.glove === 'fingerless') drawTube(sh_, el, ha, ARM, p.glove, { t0: 1.68, grow: .8, band: k(o.accent) });
+  else drawTube(sh_, el, ha, ARM, k(o.accent), { t0: 1.74, t1: 1.92, grow: .8 });
+  drawHand(el, ha, p);
+}
+
+function drawTorso(J, F, o) {
+  const S = ctx.S, P = F.P;
+  const body = () => { const q = [P(-.14, 1), P(.0, B.hipF), P(.17, 7.4), P(B.waistT, B.waistF), P(.50, 7), P(.60, B.bustF - .8), P(.69, B.bustF), P(.79, 9.4), P(.93, 6.4), P(1.04, 4.4),
+      P(1.17, 2.6), P(1.17, -3), P(1.03, -5.6), P(.90, -8.2), P(.68, -B.bustB), P(B.waistT, -B.waistB), P(.14, -9), P(-.02, -B.hipB), P(-.15, -7)];
+    smoothClosed(ctx, q); };
+  const band = (t0, t1, col, line) => { const a = P(t0, -30), b_ = P(t0, 30), c_ = P(t1, 30), d = P(t1, -30); trace([a, b_, c_, d]); ctx.fillStyle = col; ctx.fill();
+    if (line) { ctx.strokeStyle = line; ctx.lineWidth = 1.7 * S; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b_.x, b_.y); ctx.stroke(); } };
+  const poly = (list, col, line) => { trace(list.map(v => P(v[0], v[1]))); ctx.fillStyle = col; ctx.fill(); if (line) { ctx.strokeStyle = line; ctx.lineWidth = 1.4 * S; ctx.stroke(); } };
+  const stroke = (list, col, w) => { ctx.strokeStyle = col; ctx.lineWidth = w * S; ctx.beginPath(); const a = P(list[0][0], list[0][1]), m = P(list[1][0], list[1][1]), z = P(list[2][0], list[2][1]); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(m.x, m.y, z.x, z.y); ctx.stroke(); };
+  paint(body, o.skin, Y.lw * S, () => {
+    const t = Y.top;
+    if (t === 'jacket') { band(.43, .93, o.under, o.trim);
+      poly([[.50,-30],[.50,1],[.72,3.2],[.97,5.6],[1.3,1],[1.3,-30]], o.top, o.trim); poly([[.53,30],[.53,11],[.72,10],[.95,6.2],[1.3,8],[1.3,30]], o.top, o.trim); }
+    else if (t === 'tank') { band(.40, .92, o.top, o.trim); poly([[.86,-3],[.86,2],[1.2,3],[1.2,-1]], o.top);
+      stroke([[.88,5],[.78,6.5],[.42,3]], o.trim, 1); }
+    else if (t === 'crop') { band(.52, .90, o.top, o.trim); stroke([[.9,5],[1.02,2],[1.16,0]], o.top, 2.2); }
+    else if (t === 'overall') { band(.46, .93, o.top); poly([[.15,2],[.15,30],[.70,30],[.72,4]], o.bottom, ink(o.bottom)); stroke([[.70,6],[.92,3],[1.1,-4]], o.bottom, 2.6);
+      const b_ = P(.70, 6.5); ctx.fillStyle = o.accent; ctx.beginPath(); ctx.arc(b_.x, b_.y, 1.6 * S, 0, TAU); ctx.fill(); }
+    else if (t === 'corset') { band(.58, .90, o.top, o.trim); band(B.beltT, .57, o.under, o.trim); for (let y = .24; y < .52; y += .09) { stroke([[y,3],[y+.03,5],[y+.07,6]], o.trim, .7); stroke([[y+.07,3],[y+.04,5],[y,6]], o.trim, .7); } }
+    else if (t === 'armor') { band(.2, .91, o.top, o.trim); poly([[.58,3],[.90,9],[.92,2]], o.under, o.trim); stroke([[.55,4],[.38,3],[.2,5]], o.trim, 1.2); }
+    else if (t === 'leather') { band(.2, .60, o.under, o.belt); band(.60, .92, o.top, o.belt); stroke([[.9,2],[.75,4],[.62,7]], o.belt, 1.8); }
+    else if (t === 'swim') { poly([[-.4,-30],[-.4,3],[.06,5],[.30,2],[.62,10],[.86,30],[.9,5],[.76,2],[.55,-4],[.22,-30]], o.top, o.accent); stroke([[.9,5],[1.04,1],[1.15,-1]], o.accent, 1.2); stroke([[.24,-9],[.18,0],[.14,8]], o.accent, .9); }
+    if (t !== 'swim') { band(-.4, B.beltT, o.bottom); band(B.beltT - .02, B.beltT + .07, o.belt, ink(o.belt));
+    const bk = P(B.beltT + .025, 5); ctx.fillStyle = o.accent; ctx.fillRect(bk.x - 2 * S, bk.y - 2 * S, 4 * S, 4 * S); }
+    poly([[-.4,-30],[-.4,-4],[.3,-3.5],[.62,-4],[1.3,-3],[1.3,-30]], 'rgba(60,20,70,.17)');
+    stroke([[.62,2],[.55,7],[.61,11]], 'rgba(50,15,50,.35)', 1);
+    if (t === 'jacket' || t === 'crop') stroke([[.32,2.4],[.28,2.8],[.24,2.6]], ink(o.skin), .6);
+  });
+}
+
+function drawSkirt(c, J, F, o) {
+  const S = ctx.S, P = F.P, fr = F.front, g = c.jig;
+  const dot = p => (p.x - J.pelvis.x) * fr.x + (p.y - J.pelvis.y) * fr.y;
+  let a = g.hemF, b_ = g.hemB; if (dot(a) < dot(b_)) [a, b_] = [b_, a];
+  const w0 = P(B.beltT + .04, B.waistF + 1.4), w1 = P(B.beltT + .04, -B.waistB - 2), f = { x: a.x + fr.x * 11 * S, y: a.y + fr.y * 11 * S }, k = { x: b_.x - fr.x * 12 * S, y: b_.y - fr.y * 12 * S };
+  const hem = []; for (let i = 0; i <= 8; i++) { const p = lp(f, k, i / 8), d = (i % 2 ? -1.4 : 2.2) * S; hem.push({ x: p.x, y: p.y + d + Math.sin(i / 8 * Math.PI) * 3 * S }); }
+  const path = () => { ctx.beginPath(); ctx.moveTo(w1.x, w1.y); ctx.lineTo(w0.x, w0.y); const m = P(-.08, B.hipF + 4); ctx.quadraticCurveTo(m.x, m.y, f.x, f.y);
+    hem.forEach(p => ctx.lineTo(p.x, p.y)); ctx.lineTo(k.x, k.y); const n = P(-.05, -B.hipB - 5); ctx.quadraticCurveTo(n.x, n.y, w1.x, w1.y); ctx.closePath(); };
+  paint(path, o.bottom, Y.lw * S, () => {
+    for (let i = 1; i < 8; i += 2) { const top = lp(w0, w1, i / 8); trace([top, hem[i], hem[i+1]]); ctx.fillStyle = mix(o.bottom, -.22); ctx.fill();
+      ctx.strokeStyle = mix(o.bottom, .22); ctx.lineWidth = .8 * S; ctx.beginPath(); ctx.moveTo(top.x, top.y); ctx.lineTo(hem[i-1].x, hem[i-1].y); ctx.stroke(); }
+    ctx.strokeStyle = o.trim; ctx.lineWidth = 1.3 * S; ctx.beginPath(); hem.forEach((p, i) => i ? ctx.lineTo(p.x, p.y - 4 * S) : ctx.moveTo(p.x, p.y - 4 * S)); ctx.stroke();
+  });
+  ctx.strokeStyle = o.belt; ctx.lineWidth = 3 * S; ctx.beginPath(); ctx.moveTo(w0.x, w0.y); ctx.lineTo(w1.x, w1.y); ctx.stroke();
+}
+
+
+function cloth(path, col, S, inner) { paint(path, col, Y.lw * S, inner); }
+function drawCape(c, J, F, o, len, col, lining) {
+  const S = ctx.S, P = F.P, f = ctx.face, g = c.jig.hemB, sw = (g.x - g.ax) * 1.4, base = Math.max(J.anF.y, J.anB.y);
+  const a = P(1.02, 3), b_ = P(1.0, -6), y = lerp(J.pelvis.y, base, len), x = J.pelvis.x + sw, w = Math.sin(T * 2 + c.seed) * 3 * S;
+  const path = () => { ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b_.x, b_.y); ctx.bezierCurveTo(b_.x - f * 16 * S, b_.y + 25 * S, x - f * 30 * S, y - 45 * S, x - f * 46 * S + w, y);
+    ctx.quadraticCurveTo(x - f * 28 * S, y - 12 * S, x - f * 18 * S, y + 4 * S); ctx.quadraticCurveTo(x - f * 4 * S, y - 12 * S, x + f * 6 * S - w, y - 3 * S); ctx.quadraticCurveTo(x - f * 2 * S, J.pelvis.y, a.x, a.y); ctx.closePath(); };
+  cloth(path, col, S, () => { ctx.fillStyle = lining || mix(col, -.2); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(x - f * 3 * S, J.pelvis.y, x + f * 10 * S, y); ctx.lineTo(x - f * 15 * S, y + 8 * S); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = mix(col, -.3); ctx.lineWidth = 1.4 * S; for (const k of [24, 35]) { ctx.beginPath(); ctx.moveTo(b_.x, b_.y); ctx.quadraticCurveTo(x - f * (k - 6) * S, J.pelvis.y, x - f * k * S, y); ctx.stroke(); }
+    ctx.strokeStyle = o.trim; ctx.lineWidth = 5 * S; path(); ctx.stroke(); });
+}
+function drawLong(c, J, F, o) {
+  const S = ctx.S, P = F.P, f = ctx.face, w0 = P(B.beltT + .05, B.waistF + 1), w1 = P(B.beltT + .05, -B.waistB - 1.6);
+  const front = (J.anF.x - J.anB.x) * f > 0 ? J.anF : J.anB, back = front === J.anF ? J.anB : J.anF, y = Math.max(J.anF.y, J.anB.y) - 12 * S;
+  const a = { x: front.x + f * 12 * S, y }, b_ = { x: back.x - f * 15 * S, y: y - 2 * S };
+  const path = () => { ctx.beginPath(); ctx.moveTo(w1.x, w1.y); ctx.lineTo(w0.x, w0.y); const m = P(-.2, B.hipF + 7); ctx.quadraticCurveTo(m.x, m.y, a.x, a.y);
+    for (let i = 1; i <= 6; i++) { const p = lp(a, b_, i / 6), q = lp(a, b_, (i - .5) / 6); ctx.quadraticCurveTo(q.x, q.y + 6 * S, p.x, p.y); }
+    const n = P(-.2, -B.hipB - 8); ctx.quadraticCurveTo(n.x, n.y, w1.x, w1.y); ctx.closePath(); };
+  cloth(path, o.bottom, S, () => { for (let i = 1; i < 6; i++) { const t = lp(w0, w1, i / 6), h = lp(a, b_, i / 6);
+      trace([t, { x: h.x, y: h.y + 8 * S }, { x: h.x - f * 8 * S, y: h.y + 8 * S }]); ctx.fillStyle = mix(o.bottom, i % 2 ? -.2 : .1); ctx.fill(); }
+    ctx.strokeStyle = o.trim; ctx.lineWidth = 1.4 * S; ctx.beginPath(); ctx.moveTo(a.x, a.y - 5 * S); ctx.lineTo(b_.x, b_.y - 5 * S); ctx.stroke(); });
+  if (Y.apron) { const l = P(B.beltT, B.waistF + 2), r = P(B.beltT, -1), m = lp(l, a, .6), n = { x: r.x + f * 3 * S, y: m.y + 4 * S };
+    cloth(() => { ctx.beginPath(); ctx.moveTo(r.x, r.y); ctx.lineTo(l.x, l.y); ctx.quadraticCurveTo(m.x + f * 4 * S, (l.y + m.y) / 2, m.x, m.y); ctx.quadraticCurveTo((m.x + n.x) / 2, m.y + 9 * S, n.x, n.y); ctx.closePath(); }, o.apron, S,
+      () => { ctx.strokeStyle = mix(o.apron, -.18); ctx.lineWidth = 1.5 * S; ctx.beginPath(); ctx.moveTo(lp(l, r, .5).x, l.y); ctx.lineTo(lp(m, n, .5).x, m.y); ctx.stroke(); }); }
+}
+function drawFlap(c, J, F, o, sheer) {
+  const S = ctx.S, P = F.P, f = ctx.face, g = c.jig.hemF, a = P(B.beltT + .05, sheer ? 3 : 6), b_ = P(B.beltT + .05, -B.waistB - 2);
+  const y = lerp(J.pelvis.y, Math.max(J.anF.y, J.anB.y), sheer ? .72 : .86), x = J.pelvis.x + (g.x - g.ax);
+  ctx.save(); if (sheer) ctx.globalAlpha *= .72;
+  const path = () => { ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo(x - f * 2 * S, J.pelvis.y + 30 * S, x - f * 8 * S, y); ctx.quadraticCurveTo(x - f * 20 * S, y + 9 * S, x - f * 33 * S, y - 5 * S);
+    ctx.quadraticCurveTo(x - f * 18 * S, J.pelvis.y + 20 * S, b_.x, b_.y); ctx.closePath(); };
+  cloth(path, sheer ? o.cape : o.bottom, S, () => { ctx.strokeStyle = o.trim === '#fffaf0' ? o.accent : o.trim; ctx.lineWidth = 3.4 * S; path(); ctx.stroke();
+    ctx.strokeStyle = mix(sheer ? o.cape : o.bottom, -.18); ctx.lineWidth = 1.2 * S; for (const k of [15, 24]) { ctx.beginPath(); ctx.moveTo(b_.x, b_.y); ctx.quadraticCurveTo(x - f * k * S, J.pelvis.y + 30 * S, x - f * k * S, y + 6 * S); ctx.stroke(); } });
+  ctx.restore();
+}
+function flower(x, y, r, col) { for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; ctx.fillStyle = col; ctx.strokeStyle = '#c08850'; ctx.lineWidth = r * .15; ctx.beginPath(); ctx.ellipse(x + Math.cos(a) * r * .6, y + Math.sin(a) * r * .6, r * .55, r * .38, a, 0, TAU); ctx.fill(); ctx.stroke(); }
+  ctx.fillStyle = '#f0a030'; ctx.beginPath(); ctx.arc(x, y, r * .3, 0, TAU); ctx.fill(); }
+function drawWeapon(c, J, o) {
+  const S = ctx.S, k = Y.weapon, atk = c.state === 'ragdoll';
+  const fore = Math.atan2(J.haF.y - J.elF.y, (J.haF.x - J.elF.x) * ctx.face);
+  ctx.save(); ctx.translate(J.haF.x, J.haF.y); ctx.scale(ctx.face * S, S);
+  ctx.rotate(k === 'staff' ? -1.53 + (fore - .6) * .25 : k === 'bow' ? fore * .6 + .35 : fore * .5 + .55);
+  const poly = (d, col) => shape2(new Path2D(d), col);
+  if (k === 'staff') { poly('M-62,-1.6 L58,-1.6 L58,1.6 L-62,1.6Z', '#e8e8f4'); for (const x of [-40, 20, 50]) poly(`M${x},-2.6 h5 v5.2 h-5Z`, o.trim);
+    poly('M58,0 L64,-11 L72,-13 L67,-7 L82,0 L67,7 L72,13 L64,11Z', o.trim); ctx.shadowColor = o.accent; ctx.shadowBlur = 14; poly('M63,0 a6.5,6.5 0 1,0 13,0 a6.5,6.5 0 1,0 -13,0Z', o.accent); ctx.shadowBlur = 0;
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(67.5, -2.4, 1.8, 0, TAU); ctx.fill(); }
+  else if (k === 'bow') { poly('M-14,-2.5 L30,-2.5 L32,2.5 L-8,3 L-12,9 L-18,8Z', '#6a4634'); poly('M22,-25 Q38,-12 30,0 Q38,12 22,25 Q31,10 25,0 Q31,-10 22,-25Z', '#8a8e9e');
+    ctx.strokeStyle = '#e8e8f0'; ctx.lineWidth = .7; ctx.beginPath(); ctx.moveTo(22, -25); ctx.lineTo(6, 0); ctx.lineTo(22, 25); ctx.stroke(); poly('M30,-1 L42,0 L30,1Z', '#d8dce8'); }
+  else { const long = k === 'rapier' ? 70 : 82, w = k === 'rapier' ? 1.8 : 4.6;
+    poly('M-13,-1.8 L1,-1.8 L1,1.8 L-13,1.8Z', '#5a3424'); poly('M-17,0 l3,-3 l3,3 l-3,3Z', o.trim);
+    if (k === 'flower') { let d = 'M5,-3'; for (let x = 12; x <= 72; x += 10) d += ` Q${x - 5},${(x / 10 % 2 < 1 ? -7 : 1)} ${x},-3`; d += ' L86,1'; for (let x = 72; x >= 12; x -= 10) d += ` Q${x - 5},${(x / 10 % 2 < 1 ? 7 : -1)} ${x - 10},3`; poly(d + 'Z', '#e4e8f4'); }
+    else { poly(`M5,${-w} L${long},${-w * .7} L${long + 11},0 L${long},${w * .7} L5,${w}Z`, '#dfe4f2'); ctx.strokeStyle = k === 'sword' ? '#5a74c0' : '#8a90a8'; ctx.lineWidth = k === 'sword' ? 2 : .6; ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(long, 0); ctx.stroke(); }
+    poly(k === 'rapier' ? 'M0,-7 Q10,0 0,7 Q4,0 0,-7Z' : 'M0,-13 Q9,-9 6,-3 L9,0 L6,3 Q9,9 0,13 L2,0Z', o.trim);
+    if (k === 'flower') { flower(3, -4, 6, '#fffaf0'); flower(8, 5, 4.5, '#ffe2a0'); } }
+  ctx.restore();
+}
+function shape2(p, col) { ctx.strokeStyle = ink(col); ctx.lineWidth = Y.lw * 2; ctx.stroke(p); ctx.fillStyle = col; ctx.fill(p); }
+function drawDetails(c, J, F, o) {
+  const S = ctx.S, P = F.P, f = ctx.face;
+  const line = (a, b_, col, w) => { ctx.strokeStyle = col; ctx.lineWidth = w * S; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b_.x, b_.y); ctx.stroke(); };
+  const dot = (p, r, col) => { ctx.fillStyle = col; ctx.strokeStyle = ink(col); ctx.lineWidth = .6 * S; ctx.beginPath(); ctx.arc(p.x, p.y, r * S, 0, TAU); ctx.fill(); ctx.stroke(); };
+  if (Y.straps) { for (const t of [.25, .5]) { const a = lp(J.pelvis, J.knF, t), n = { x: 8 * S, y: 0 }; line({ x: a.x - n.x, y: a.y - 2 * S }, { x: a.x + n.x, y: a.y + 1 * S }, o.belt, 2.6); dot(a, 1.4, o.accent); }
+    line(P(.9, -6), P(.2, 6), o.belt, 2.4); line(P(.2, -7), P(.07, 8), o.belt, 2.4); }
+  if (Y.top === 'armor') { const p = P(.93, -4); paint(() => { ctx.beginPath(); ctx.ellipse(p.x, p.y, 8 * S, 5.5 * S, -.3 * f, 0, TAU); }, '#dcdeea', .7 * S); line(P(.9, -9), P(.99, 1), o.trim, 1.5); dot(P(.84, 7), 2.4, o.trim); }
+  if (Y.flowers) { const p = P(.17, 7); flower(p.x, p.y, 4.5 * S, '#fffaf0'); const q = lp(J.elF, J.haF, .8); flower(q.x, q.y, 4 * S, '#fffaf0'); line(P(1.1, -3), P(.86, 5), o.accent, .9); line(P(.14, -8), lp(J.pelvis, J.knF, .45), o.accent, .9); }
+  if (Y.scarf) { const n = P(1.08, 0), w = Math.sin(T * 3 + c.seed) * 4 * S; paint(() => { ctx.beginPath(); ctx.moveTo(n.x, n.y - 4 * S); ctx.quadraticCurveTo(n.x - f * 28 * S, n.y + 2 * S + w, n.x - f * 58 * S, n.y + 22 * S - w); ctx.lineTo(n.x - f * 50 * S, n.y + 26 * S); ctx.quadraticCurveTo(n.x - f * 24 * S, n.y + 14 * S, n.x, n.y + 6 * S); ctx.closePath(); }, o.cape, .7 * S);
+    paint(() => { ctx.beginPath(); ctx.ellipse(n.x, n.y + S, 8 * S, 4.5 * S, .25 * f, 0, TAU); }, o.cape, .7 * S); }
+}
+
+function drawFighter(c) {
+  use(c);
+  const J = c.joints, S = c.S, o = c.outfit, F = torsoFrame(J, c.face, S), ang = headAngleOf(J);
+  ctx.save(); ctx.globalAlpha = c.alpha; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.S = S; ctx.face = c.face; ctx.gx = J.pelvis.x; ctx.gs = S;
+  const shF = F.P(.91, -2.4), shB = F.P(.93, 2);
+  const hip0 = F.P(.05, -2), hip1 = F.P(.07, 2.5);
+  if (Y.cape) drawCape(c, J, F, o, .86, o.cape, o.lining);
+  if (Y.tails) drawCape(c, { ...J, neck: J.pelvis }, { P: (t, s) => F.P(t * .2, s * .8) }, o, .6, o.cape, o.lining);
+  if (Y.bottom === 'sarong') drawFlap(c, J, F, o, true);
+  if (Y.bottom === 'slit') drawFlap(c, J, F, o, false);
+  if (Y.hair === 'long') { hairShape(c.hair, S, 14, o.hair, o.hair2); }
+  if (Y.hair === 'pony' || Y.hair === 'low') hairShape(c.hair, S, 11.5, o.hair, o.hair2);
+  if (Y.hair === 'twin') hairShape(c.hair2, S, 6.5, mix(o.hair, -.14), o.hair2);
+  if (Y.hair !== 'fluffy') drawBackHair(c, ang); else drawBackHair(c, ang);
+  const bFront = c.pose.bFront > .5 && c.state !== 'ragdoll';
+  if (!bFront) drawArm(shB, J.elB, J.haB, o, true);
+  drawLeg(hip1, J.knB, J.anB, J.toeB, o, true);
+  drawLeg(hip0, J.knF, J.anF, J.toeF, o, false);
+  drawTorso(J, F, o);
+  if (Y.bottom === 'skirt') drawSkirt(c, J, F, o);
+  else if (Y.bottom === 'long') drawLong(c, J, F, o);
+  else if (Y.top !== 'swim') { /* blend the front hip into the waistband so no seam ring shows */
+    const q = tube(hip0, J.knF, J.anF, Y.bottom === 'pants' ? PANT : LEG, .05, .3, Y.bottom === 'pants' ? -.2 : .8); trace(q.L.concat(q.R.slice().reverse())); ctx.fillStyle = o.bottom; ctx.fill(); }
+  const n0 = F.P(.99, -.6), n1 = lp(J.neck, J.head, .8);
+  drawTube(n0, lp(n0, n1, .5), n1, [[0,4.4,4.6],[1,3.1,3.3],[2,3.2,3.5]], mix(o.skin, -.07));
+  if (Y.top === 'jacket') { const a = F.P(1.1, -6), b_ = F.P(.98, -1), d = F.P(1.21, -3.5); paint(() => trace([a, b_, d]), o.top, Y.lw * S, null, o.trim); }
+  else if (Y.top !== 'overall' && Y.top !== 'swim' && !Y.scarf) { ctx.strokeStyle = o.accent; ctx.lineWidth = 2.2 * S; const a = F.P(1.1, -3.4), b_ = F.P(1.07, 3); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b_.x, b_.y); ctx.stroke(); }
+  drawHead(c, ang);
+  if (Y.hair === 'twin') hairShape(c.hair, S, 7.5, o.hair, o.hair2);
+  drawDetails(c, J, F, o);
+  if (Y.weapon) drawWeapon(c, J, o);
+  drawArm(shF, J.elF, J.haF, o, false);
+  if (bFront) drawArm(shB, J.elB, J.haB, o, false);
+  ctx.restore();
+}
+
+function headSpace(c, ang) { const J = c.joints, s = c.S * Y.head; ctx.translate(J.head.x, J.head.y); ctx.rotate(ang); ctx.scale(c.face * s, s); }
+const P2 = str => new Path2D(str);
+function shape(p, fill, line, w) { ctx.strokeStyle = line; ctx.lineWidth = (w || Y.lw) * 2 * FIN.line / Y.head + .01; ctx.stroke(p); ctx.fillStyle = fill; ctx.fill(p); }
+function drawBackHair(c, ang) {
+  const o = c.outfit, lk = lockOffset(c, ang), x = lk.x, y = lk.y;
+  ctx.save(); headSpace(c, ang);
+  const drop = Y.hair === 'long' ? 27 : Y.hair === 'bob' ? 18 : Y.hair === 'fluffy' ? 12 : 15;
+  const p = P2(`M3,-19 C-13,-22 -20,-9 -18,3 Q-18,${drop*.7} ${-17+x},${drop+y} L${-11+x*.7},${drop-5} L${-8+x*.6},${drop+3+y} L-4,${drop-7} L${3+x*.4},${drop-2} Q2,8 6,2 L13,-6 Q13,-17 3,-19Z`);
+  shape(p, mix(o.hair, -.18), ink(o.hair));
+  ctx.restore();
+}
+
+function drawHead(c, ang) {
+  const Q = FACES[c.fi == null ? faceSel : c.fi];
+  const o = c.outfit, X = c.expr, lk = lockOffset(c, ang), x = lk.x * .6, y = lk.y * .6, line = ink(o.hair), skinLine = FIN.dark || '#8a4a4c';
+  ctx.save(); headSpace(c, ang); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const shapes = [null,
+    'M-10,-5 C-10,-17 12,-18 13,-6 C13.5,-2 12.6,1 13,4 C13,8 11,12.4 7.6,16 Q6.2,17.2 4.4,16.4 C0,14.4 -4,12 -6.8,8 C-9,4 -10,0 -10,-5Z',
+    'M-10,-5 C-10,-17 12,-18 13,-6 C13.4,-2 12.4,1.5 13,3.5 L11.2,10 L6.6,16.6 L4.8,16.4 L-3.6,11.4 L-7,7 C-9,4 -10,0 -10,-5Z',
+    'M-10.4,-5 C-10.4,-17 12.4,-18 13.4,-6 C14,-1 13,1 14,4 C14,8 11,11 7,12.8 Q5.4,13.6 3.6,13 C-1.5,11.8 -6,10.6 -8,7 C-9.8,4 -10.4,0 -10.4,-5Z'];
+  const face_ = P2(shapes[Q.shape] || 'M-10,-5 C-10,-17 12,-18 13,-6 C13.6,-2 13,1 13.4,3 C13.4,6.5 11,10 6.8,14.2 Q5.8,15.2 4.4,14.5 C-.5,12.6 -4.5,10.4 -6.8,7 C-9,4 -10,0 -10,-5Z');
+  const face = face_;
+  shape(face, o.skin, skinLine, .55);
+  ctx.save(); ctx.clip(face);
+  ctx.fillStyle = 'rgba(205,100,110,.2)'; ctx.fill(P2('M-12,-8 L15,-9 L14,-3.6 Q3,-6.4 -5,-2 L-5.6,7 L2,15 L-12,15Z'));
+  for (const [bx, rx] of [[-.2, 3.4], [11.8, 2]]) { const g = ctx.createRadialGradient(bx, 6, 0, bx, 6, rx); g.addColorStop(0, `rgba(255,100,120,${Q.blush * 1.6})`); g.addColorStop(1, 'rgba(255,100,120,0)'); ctx.fillStyle = g; ctx.fillRect(bx - 4, 2, 8, 8); }
+  ctx.restore();
+  shape(P2('M-7.6,-1 C-11.8,-3 -12,4.6 -7,6.2Z'), o.skin, skinLine, .5);
+  const eye = (ex, w, near) => {
+    const ey = .6 + Q.ey; ctx.save(); ctx.translate(ex, ey); ctx.rotate(near ? Q.tilt : -Q.tilt); ctx.scale(w * Q.ew, Q.eh);
+    if (X === 'ko' || X === 'hurt') { ctx.strokeStyle = '#3a1826'; ctx.lineWidth = 1.2; ctx.stroke(P2(X === 'ko' ? 'M-3,.8 Q0,-1.6 3,.8' : (near ? 'M-3,-2 L2,0 L-3,2' : 'M3,-2 L-2,0 L3,2'))); ctx.restore(); return; }
+    const wh = P2('M-3.7,-1.5 Q0,-4.3 3.6,-2.1 Q4,1.4 2.3,3.3 Q0,4.2 -2.3,3.3 Q-3.6,1.4 -3.7,-1.5Z'); ctx.fillStyle = '#fff'; ctx.fill(wh);
+    ctx.save(); ctx.clip(wh);
+    const g = ctx.createLinearGradient(0, -3.2, 0, 4); g.addColorStop(0, mix(o.eye, -.72)); g.addColorStop(.48, o.eye); g.addColorStop(1, mix(o.eye, .65));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(.55, .35, 2.75 * Q.iris, 3.8 * Q.iris, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = mix(o.eye, -.65); ctx.lineWidth = .5; ctx.stroke();
+    ctx.fillStyle = mix(o.eye, -.8); ctx.beginPath(); ctx.ellipse(.65, .2, 1.15, 1.8, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = mix(o.eye, .75); ctx.beginPath(); ctx.ellipse(.5, 2.75, 1.5, .65, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(-.75, -1.15, 1.05, 1.2, -.3, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.arc(1.8, 1.9, .48, 0, TAU); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = '#35141f'; ctx.translate(0, -2.6); ctx.scale(1, Q.lash / Math.sqrt(Q.eh)); ctx.translate(0, 2.6); ctx.fill(P2('M-4.4,-.9 Q-1,-5.2 4,-3 L5.1,-3.7 L4.5,-1.6 Q.4,-3.7 -3.6,-.8Z'));
+    ctx.strokeStyle = 'rgba(100,45,50,.7)'; ctx.lineWidth = .45; ctx.stroke(P2('M-1.8,3.9 Q0,4.4 2,3.6')); ctx.stroke(P2('M-2.8,-4.6 Q0,-5.6 2.6,-4.7'));
+    ctx.restore();
+  };
+  eye(1.2, 1.02, true); eye(10.4, .62, false);
+  ctx.strokeStyle = skinLine; ctx.lineWidth = .65; ctx.stroke(P2('M9.2,5.2 L10.1,6.3 L9.1,6.6'));
+  if (X === 'attack' || X === 'ko') shape(P2('M4.8,9 Q7.2,8.2 9.6,8.9 Q7.6,12.6 4.8,9Z'), '#a8324a', '#6a1c30', .35);
+  else { const my = [0, 1.2, 1.4, -.5][Q.shape]; ctx.save(); ctx.translate(0, my);
+    if (Q.lip && X !== 'hurt') { ctx.fillStyle = Q.lip; ctx.fill(P2('M5,9.4 Q6.4,8.4 7.4,9 Q8.4,8.4 9.6,9.1 Q7.6,12 5,9.4Z')); }
+    ctx.strokeStyle = '#8a3446'; ctx.lineWidth = .65; ctx.stroke(P2(X === 'hurt' ? 'M5.2,10.2 Q7.2,8.6 9,10' : ['M5,9.2 Q7.2,10.6 9.4,8.9','M5,9.4 Q7.4,10 9.6,9.1','M5.2,9.8 L9.4,9.2','M5.4,9.2 Q7.3,11.4 9.2,9','M4.8,8.8 Q7.2,12.8 9.6,8.6 Q7.2,9.8 4.8,8.8'][Q.mouth])); ctx.restore(); }
+  const g = ctx.createLinearGradient(0, -22, 0, 10); g.addColorStop(0, mix(o.hair, .08)); g.addColorStop(1, mix(o.hair, -.1));
+  const fl = Y.hair === 'fluffy';
+  const bangs = P2(fl
+    ? `M-12,10 L-13,5 L-20,8 L-16,0 L-22,-3 L-16,-8 L-19,-15 L-11,-15 L-11,-23 L-4,-19 L1,-26 L5,-20 L12,-23 L12,-16 L19,-13 L14,-9 L16,-2 L12,-5 L11.4,-2 L8.6,-8 L6.4,-3.6 L4.4,-9 L0,-3.4 L-.6,-8.4 L-4,-2 L-3.4,4 L-6,1 L-7,8 L-9,5Z`
+    : `M-12,7 C-20,-8 -13,-21 1,-21 C13,-21.5 17,-12 14.6,-1 Q13.4,-4 12.8,-5.6 Q12.6,-2.6 11,-1 Q11.4,-6 9,-9 Q8.8,-5 6,-2.6 Q6.8,-6.4 5,-9.6 Q3.4,-4.8 -2.2,-3 Q.2,-6 0,-9 Q-2,-5.4 -4.4,-4.4 Q-3,2 -4.2,7 Q${-4+x*.5},${12+y} ${-1+x},${18+y} Q-8,13 -7.6,4 L-9,-1 Q-9,4 -12,7Z`);
+  shape(bangs, g, line);
+  ctx.save(); ctx.clip(bangs);
+  ctx.fillStyle = mix(o.hair2, .15); ctx.globalAlpha *= .8; ctx.fill(P2('M-15,-9 Q-1,-19 15,-11 L14,-8.6 L11,-12 L9,-9.6 L7,-13.6 L3,-11 L1,-14.4 L-4,-11 L-6,-12.4 L-9,-7.6 L-10,-9 L-14,-5Z'));
+  ctx.restore();
+  ctx.strokeStyle = mix(o.hair, -.35); ctx.lineWidth = .6; ctx.stroke(P2('M2,-20 Q-9,-16 -13,-4 M4,-20 Q7,-15 5,-9.6 M-3,-18 Q-3,-12 -4.4,-5'));
+  shape(P2(`M12.8,-9 Q16,0 ${13.8+x*.5},${7+y*.5} Q${13+x},${11+y} ${14.5+x},${14+y} Q10.6,9 12.6,2Z`), g, line, .5);
+  ctx.strokeStyle = mix(o.hair, -.45); ctx.lineWidth = Q.bt; const lift = X === 'attack' ? 1.4 : 0;
+  ctx.globalAlpha *= .8; ctx.stroke(P2(`M-2,${-5.8 - Q.brow} Q1,-7.4 4.6,${-6+lift+Q.brow} M8.8,${-6.2+lift+Q.brow} Q10.6,-7.2 12.4,${-6 - Q.brow}`)); ctx.globalAlpha /= .8;
+  if (Y.hair === 'bun') { for (const [bx, by, r] of [[-10, -18, 7.5]]) { const bp = new Path2D(); bp.arc(bx, by, r, 0, TAU); shape(bp, o.hair, line); ctx.strokeStyle = o.hair2; ctx.lineWidth = 1; ctx.stroke(P2('M-15,-20 Q-11,-25 -6,-22 M-14,-16 Q-10,-19 -6,-16')); }
+    shape(P2('M-12,-11 Q-5,-17 0,-19 L-2,-15 Q-7,-13 -11,-8Z'), o.accent, ink(o.accent), .5); }
+  if (Y.flowers) { flower(-5, -17, 4.6, '#fffaf0'); flower(-11, -9, 3.6, '#ffd890'); }
+  if (Y.hat) { shape(P2('M-8,-17 Q-9,-34 -24,-38 Q-3,-45 9,-19Z'), o.top, ink('#8a86a8'));
+    shape(P2('M-27,-10 Q-12,-24 4,-22 Q20,-22 27,-15 Q12,-17 2,-16 Q-12,-15 -27,-10Z'), o.top, ink('#8a86a8'));
+    shape(P2('M-9,-19 Q0,-24 9,-20 L8,-16.5 Q0,-19.5 -8,-15.5Z'), o.under, ink(o.under), .4); flower(7, -20, 3.4, o.trim); }
+  if (Y.hair === 'low') shape(P2('M-15,3 l5,-2 l2,8 l-5,2Z'), o.accent, ink(o.accent), .5);
+  if (Y.hair === 'bob') shape(P2('M-12,-13 Q0,-22 13,-13 L12,-10.5 Q0,-18.5 -11,-10Z'), o.accent, ink(o.accent), .5);
+  if (Y.hair === 'pony') { if (o.accent) { ctx.save(); ctx.translate(-11.5, -14); ctx.rotate(-.7); shape(P2('M-2.5,-4.5 L2.5,-4.5 L3,4.5 L-3,4.5Z'), o.accent, ink(o.accent)); ctx.restore(); } }
+  if (false) { ctx.strokeStyle = o.accent; ctx.lineWidth = 2.4; ctx.stroke(P2('M-9,-15 Q3,-20.5 13,-11.5')); }
+  if (Y.hair === 'twin') for (const px of [-11, 7]) shape(P2(`M${px},-17 l-6,-4 l1,8 Z M${px},-17 l6,-5 l0,8 Z`), o.accent, ink(o.accent), .5);
+  if (Y.hair === 'long' && !Y.hat) { ctx.save(); ctx.translate(-8, -13); shape(P2('M0,-4 L1.3,-1.3 L4,0 L1.3,1.3 L0,4 L-1.3,1.3 L-4,0 L-1.3,-1.3Z'), o.accent, ink(o.accent), .5); ctx.restore(); }
+  if (Y.top === 'jacket' && Y.hair === 'pony') { ctx.fillStyle = o.accent; ctx.beginPath(); ctx.arc(-6.6, 6.8, 1.3, 0, TAU); ctx.fill(); }
+  ctx.restore();
+}
+
+function makeFighter(st, pal, x, y, S, face) {
+  const outfit = Object.assign({}, BASE_OUT, st.pal, pal || {});
+    const c = { st, outfit, x, y, z: 0, vx: 0, face, S, alpha: 1, state: 'idle', stateT: 0, atk: null, hitDone: false, combo: 0, comboT: 0,
+    pose: Object.assign({}, POSE_SHOW), walkPh: 0, expr: 'normal', seed: Math.random() * 10, rag: null, joints: null,
+    hair: makeChain(PONY_N), hair2: makeChain(PONY_N), sash: null, jig: makeJig() };
+  c.joints = solveFK(c); updateJig(c, 1 / 60); resetJig(c); updateJig(c, 1 / 60);
+  return c;
+}
+function heightOf(st) {
+  const c = { st, x: 0, y: 0, z: 0, face: 1, S: 1, pose: POSE_SHOW };
+  const J = solveFK(c); const top = J.head.y - 21 * st.Y.head;
+  return { h: -top, heads: -top / (36 * st.Y.head) };
+}
+const N = STYLES.length;
+const HT = STYLES.map(heightOf);
+const MAXH = Math.max(...HT.map(h => h.h));
+const SW = (a, b_, o) => mk(Object.assign({ hx:1, lean:.02, head:.03, aF1:a, aF2:b_, aB1:-.35, aB2:.6, lF1:.2, lF2:.12, lB1:-.14, lB2:.08 }, o || {}));
+const SHOWS = STYLES.map(() => POSE_SHOW);
+const lu = document.getElementById('lu'), lctx = lu.getContext('2d');
+let LUL = { cols: 6, rows: 1, cw: 100, ch: 300, W: 800, H: 300, S: 1 }, lineup = [], luMode = 'stand', sel = 0;
+function layoutLineup() {
+  const W = lu.clientWidth || 360, cols = W < 700 ? 3 : 6, rows = N / cols, cw = W / cols;
+  const ch = Math.round(Math.max(210, Math.min(420, cw * 2.3)));
+  const S = Math.min((ch - 68) / (MAXH + 30), cw / 100);
+  const dpr = Math.min(devicePixelRatio || 1, 3);
+  lu.style.height = (ch * rows) + 'px'; lu.width = Math.round(W * dpr); lu.height = Math.round(ch * rows * dpr);
+  LUL = { cols, rows, cw, ch, W, H: ch * rows, S, dpr };
+  lineup = STYLES.map((st, i) => makeFighter(st, null, (i % cols + .5) * cw + 3 * S, Math.floor(i / cols) * ch + ch - 48, S, 1));
+}
+function luPose(c, i) {
+  if (luMode === 'walk') return walkPose(T * 7.5 + i);
+  if (luMode === 'punch' || luMode === 'kick') {
+    const seq = luMode === 'punch' ? ['jab', 'cross', 'hook'] : ['kick', 'round'];
+    const per = seq.map(k => ATK[k].dur + .28), tot = per.reduce((a, b) => a + b, 0);
+    let u = T % tot, k = 0; while (u > per[k]) { u -= per[k]; k++; }
+    const a = ATK[seq[k]]; c.expr = u > a.hit[0] - .04 && u < a.hit[1] + .05 ? 'attack' : 'normal';
+    return u < a.dur ? sampleKeys(a.keys, u) : mk({});
+  }
+  c.expr = 'normal';
+  const p = Object.assign({}, SHOWS[i]); p.lean += Math.sin(T * 2.1 + i) * .012; p.aF1 += Math.sin(T * 2.1 + i) * .025; return p;
+}
+function star(g, x, y, r) { g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? r * .45 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); g.fill(); }
+function cardPath(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+function drawLineup(dt) {
+  ctx = lctx; const L = LUL, g_ = lctx;
+  g_.setTransform(L.dpr, 0, 0, L.dpr, 0, 0); g_.clearRect(0, 0, L.W, L.H);
+  lineup.forEach((c, i) => {
+    const st = STYLES[i], x = (i % L.cols) * L.cw + 4, y = Math.floor(i / L.cols) * L.ch + 4, w = L.cw - 8, h = L.ch - 8, on = i === sel;
+    g_.save(); cardPath(g_, x, y, w, h, 12); g_.clip();
+    const g = g_.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, mix(st.elem[1], -.35)); g.addColorStop(.62, st.elem[1]); g.addColorStop(1, mix(st.elem[0], -.25)); g_.fillStyle = g; g_.fillRect(x, y, w, h);
+    const cx = x + w / 2, cy = y + h * .4;
+    g_.fillStyle = 'rgba(255,255,255,.055)'; for (let k = 0; k < 12; k++) { const a = k / 12 * TAU + T * .08; g_.beginPath(); g_.moveTo(cx, cy); g_.lineTo(cx + Math.cos(a) * h, cy + Math.sin(a) * h); g_.lineTo(cx + Math.cos(a + .22) * h, cy + Math.sin(a + .22) * h); g_.fill(); }
+    const rg = g_.createRadialGradient(cx, cy, 0, cx, cy, w * .75); rg.addColorStop(0, st.elem[0] + '77'); rg.addColorStop(1, st.elem[0] + '00'); g_.fillStyle = rg; g_.fillRect(x, y, w, h);
+    g_.fillStyle = 'rgba(255,255,255,.7)'; for (let k = 0; k < 9; k++) { const px = x + ((k * 47 + i * 19) % 100) / 100 * w, py = y + h - ((T * (9 + k % 4 * 4) + k * 53) % h); g_.beginPath(); g_.arc(px, py, .7 + k % 3 * .5, 0, TAU); g_.fill(); }
+    g_.fillStyle = 'rgba(0,0,0,.3)'; g_.beginPath(); g_.ellipse(c.x, c.y + 1, 30 * L.S, 4.5 * L.S, 0, 0, TAU); g_.fill();
+    c.pose = luPose(c, i); c.joints = solveFK(c); updateJig(c, dt); drawFighter(c);
+    const sh = g_.createLinearGradient(0, y + h - 66, 0, y + h); sh.addColorStop(0, 'rgba(10,5,18,0)'); sh.addColorStop(.55, 'rgba(10,5,18,.82)'); g_.fillStyle = sh; g_.fillRect(x, y + h - 66, w, 66);
+    g_.textAlign = 'center'; g_.fillStyle = '#fff'; g_.font = '800 15px system-ui,sans-serif'; g_.fillText(st.name, cx, y + h - 26);
+    g_.fillStyle = st.elem[0]; g_.font = '600 10px system-ui,sans-serif'; g_.fillText(st.label, cx, y + h - 11);
+    g_.fillStyle = '#ffd860'; for (let k = 0; k < st.stars; k++) star(g_, cx + (k - (st.stars - 1) / 2) * 10, y + h - 8, 4.4);
+    g_.textAlign = 'left'; g_.font = 'italic 900 16px system-ui,sans-serif'; g_.lineWidth = 3; g_.strokeStyle = '#2a1030'; g_.strokeText('', 0, 0); g_.fillStyle = st.rar === 'SSR' ? '#ffe27a' : '#e4c4ff'; g_.fillText(st.rar, x + 8, y + 20);
+    g_.restore();
+    const f = g_.createLinearGradient(x, y, x + w, y + h); if (on) { f.addColorStop(0, '#fff0b0'); f.addColorStop(.5, '#c8923a'); f.addColorStop(1, '#fff0b0'); } else { f.addColorStop(0, '#eadcff'); f.addColorStop(.5, '#8a6ac0'); f.addColorStop(1, '#eadcff'); }
+    cardPath(g_, x, y, w, h, 12); g_.strokeStyle = f; g_.lineWidth = on ? 4 : 1.5; g_.stroke();
+  });
+}
+lu.addEventListener('click', e => {
+  const r = lu.getBoundingClientRect(), cx = Math.floor((e.clientX - r.left) / LUL.cw), cy = Math.floor((e.clientY - r.top) / LUL.ch);
+  const i = cy * LUL.cols + cx; if (i >= 0 && i < N) { select(i); document.getElementById('pvHead').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+});
+document.querySelectorAll('[data-m]').forEach(bt => bt.addEventListener('click', () => {
+  luMode = bt.dataset.m; document.querySelectorAll('[data-m]').forEach(x => x.classList.toggle('on', x === bt));
+}));
+
+const pv = document.getElementById('pv'), pctx = pv.getContext('2d');
+let PV = { W: 600, H: 360, S: 1, gy: 300, dpr: 1 }, me = null, op = null, parts = [], hitstop = 0, bgc = null;
+const input = { left: 0, right: 0 };
+let demo = true, demoT = 0, demoStep = 0;
+function layoutPreview() {
+  const W = pv.clientWidth || 360, H = W < 700 ? Math.round(Math.min(460, W * 1.05)) : 440, dpr = Math.min(devicePixelRatio || 1, 3);
+  pv.style.height = H + 'px'; pv.width = Math.round(W * dpr); pv.height = Math.round(H * dpr);
+  const gy = H - Math.max(40, H * .12);
+  PV = { W, H, gy, dpr, S: 1 }; WORLD_W = W;
+  bgc = buildBG(W, H, gy, dpr);
+  spawnPreview();
+}
+function spawnPreview() {
+  const st = STYLES[sel], S = (PV.gy - 30) * .78 / HT[sel].h * (PV.W < 700 ? .92 : 1);
+  PV.S = S;
+  me = makeFighter(st, null, PV.W * .3, PV.gy, S, 1);
+  op = makeFighter(st, RIVAL, PV.W * .72, PV.gy, S, -1);
+  me.pose = mk({}); op.pose = mk({}); me.joints = solveFK(me); op.joints = solveFK(op);
+  demoT = 0; demoStep = 0; parts.length = 0;
+  document.getElementById('pvName').textContent = st.name + '  \u00b7  ' + st.title + ' (' + st.label + ') ' ;
+  document.getElementById('pvDesc').textContent = st.desc;
+}
+function select(i) { sel = (i + N) % N; spawnPreview(); }
+function buildBG(W, H, gy, dpr) {
+  const c = document.createElement('canvas'); c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
+  const g = c.getContext('2d'); g.scale(dpr, dpr);
+  const sk = g.createLinearGradient(0, 0, 0, gy); sk.addColorStop(0, '#1e1448'); sk.addColorStop(.5, '#6b2f7a'); sk.addColorStop(.85, '#f0707a'); sk.addColorStop(1, '#ffc08a');
+  g.fillStyle = sk; g.fillRect(0, 0, W, gy);
+  g.fillStyle = '#fff2cf'; g.beginPath(); g.arc(W * .78, gy * .62, Math.min(40, W * .07), 0, TAU); g.fill();
+  let seed = 11; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (const row of [['#5a2c6e', .25, .55, '#ffd98a', .1], ['#3a1d57', .18, .42, '#9be7ff', .18]]) {
+    const col = row[0], minH = row[1], maxH = row[2], wc = row[3], pr = row[4];
+    let x = -10; while (x < W) { const w = 30 + r() * 60, h = gy * (minH + r() * (maxH - minH));
+      g.fillStyle = col; g.fillRect(x, gy - h, w, h);
+      for (let yy = gy - h + 8; yy < gy - 8; yy += 12) for (let xx = x + 5; xx < x + w - 6; xx += 10) if (r() < pr) { g.fillStyle = wc; g.fillRect(xx, yy, 4, 6); }
+      g.fillStyle = col; x += w + r() * 4; }
+  }
+  const rd = g.createLinearGradient(0, gy, 0, H); rd.addColorStop(0, '#4a4058'); rd.addColorStop(1, '#201c2c'); g.fillStyle = rd; g.fillRect(0, gy, W, H - gy);
+  g.fillStyle = '#b9a9c4'; g.fillRect(0, gy, W, 3);
+  g.fillStyle = 'rgba(255,230,160,.4)'; for (let x = 10; x < W; x += 90) g.fillRect(x, gy + (H - gy) * .6, 50, 3);
+  return c;
+}
+function dust(x, y, k) { for (let i = 0; i < 8; i++) parts.push({ x, y, vx: rnd(-90, 90), vy: rnd(-70, -10), t: 0, life: .45, r: rnd(3, 7) * (k + .4) * PV.S, col: 'rgba(220,200,230,' }); }
+function spark(x, y, dir, n) { for (let i = 0; i < n; i++) { const a = rnd(-.9, .9); parts.push({ x, y, vx: Math.cos(a) * dir * rnd(150, 420), vy: Math.sin(a) * rnd(150, 420), t: 0, life: .22, r: rnd(1.5, 3) * PV.S, col: 'rgba(255,240,170,', spark: true }); } }
+function startAtk(c, key) {
+  if (c.state === 'ragdoll' || c.state === 'hurt') return;
+  if (c.state === 'attack' && c.stateT < c.atk.dur * .7) { c.queued = key; return; }
+  c.state = 'attack'; c.atk = ATK[key]; c.atkKey = key; c.stateT = 0; c.hitDone = false; c.expr = 'attack';
+}
+function punch(c) { const seq = ['jab', 'cross', 'hook']; if (c.comboT <= 0) c.combo = 0; startAtk(c, seq[c.combo % 3]); c.combo++; c.comboT = .7; }
+function startRag(c, dir, power, up) {
+  if (c.state === 'ragdoll') { for (const p of c.rag.pts) { p.px -= dir * power * RH * .6; p.py += up * RH * .6; } c.stateT = 0; return; }
+  c.rag = makeRagdoll(c, dir, power * c.S, up * c.S); c.state = 'ragdoll'; c.stateT = 0; c.expr = 'ko'; c.vx = 0;
+}
+function recover(c) {
+  const J = c.joints; c.x = clamp(J.pelvis.x, 40, PV.W - 40); c.state = 'idle'; c.stateT = 0; c.rag = null; c.expr = 'normal'; c.pose = mk({});
+  c.alpha = 1; c.joints = solveFK(c); resetJig(c); updateJig(c, 1 / 60);
+}
+function updF(c, dt, other) {
+  c.stateT += dt; c.comboT -= dt;
+  if (c.state === 'ragdoll') {
+    const r = c.rag; r.acc += dt; r.dustCd -= dt; while (r.acc >= RH) { stepRagdoll(r, RH); r.acc -= RH; }
+    c.joints = ragJoints(r);
+    if (c.stateT > 2.0) { c.alpha = Math.max(0, 1 - (c.stateT - 2.0) * 4); if (c.stateT > 2.25) recover(c); }
+    updateJig(c, dt); return;
+  }
+  let target;
+  if (c.state === 'attack') {
+    const a = c.atk; target = sampleKeys(a.keys, c.stateT);
+    if (!c.hitDone && c.stateT >= a.hit[0] && c.stateT <= a.hit[1] && other.state !== 'ragdoll') {
+      const dx = (other.x - c.x) * c.face, reachPx = a.reach * c.S * 1.05 * (c.st.D.thigh + c.st.D.shin + c.st.D.uarm) / 148;
+      if (dx > 0 && dx < reachPx) { c.hitDone = true; onHit(c, other, a); }
+    }
+    c.x += c.face * (a.lunge || 60) * c.S * dt * (c.stateT < a.hit[1] ? 1 : 0) * .6;
+    if (c.stateT >= a.dur) { c.state = 'idle'; c.stateT = 0; c.expr = 'normal'; if (c.queued) { const q = c.queued; c.queued = null; q === 'punch' ? punch(c) : startAtk(c, q); } }
+  } else if (c.state === 'hurt') {
+    target = c.hurtLow ? POSE_HURT2 : POSE_HURT; c.x += c.vx * dt; c.vx *= Math.pow(.02, dt);
+    if (c.stateT > .38) { c.state = 'idle'; c.expr = 'normal'; c.vx = 0; }
+  } else {
+    const mv = c === me ? (input.right - input.left) : (c.aiMove || 0);
+    if (mv) { c.walkPh += dt * 9 * Math.sign(mv) * c.face; c.x += mv * 150 * c.S * dt; target = walkPose(c.walkPh); c.state = 'walk'; }
+    else { c.state = 'idle'; target = mk({}); target.lean += Math.sin(T * 2.4 + c.seed) * .02; target.aF1 += Math.sin(T * 2.4 + c.seed) * .04; }
+  }
+  c.x = clamp(c.x, 30, PV.W - 30);
+  const k = c.state === 'attack' ? 1 : 1 - Math.exp(-dt * 16);
+  c.pose = lerpPose(c.pose, target, k); c.pose.bFront = target.bFront;
+  c.joints = solveFK(c); updateJig(c, dt);
+}
+function onHit(src, t, a) {
+  const dir = src.face, J = t.joints, hp = lp(J.neck, J.pelvis, src.atkKey === 'kick' ? .55 : .25);
+  spark(hp.x, hp.y, dir, a.strong || a.launch ? 16 : 9); hitstop = a.strong || a.launch ? .08 : .045;
+  jigKick(t, dir * a.kb * .9 * t.S, -160 * t.S, 1);
+  if (a.launch || t.combo >= 4) { t.combo = 0; startRag(t, dir, a.kb + 120, 640); }
+  else { t.state = 'hurt'; t.stateT = 0; t.expr = 'hurt'; t.hurtLow = src.atkKey === 'kick'; t.vx = dir * a.kb * .5 * t.S; t.atk = null; t.combo = (t.combo || 0) + (a.strong ? 2 : 1); t.comboT = 1.2; }
+}
+function runDemo(dt) {
+  if (!demo) { op.aiMove = 0; return; }
+  demoT += dt;
+  const gap = (op.x - me.x), want = 92 * me.S * (me.st.D.thigh + me.st.D.shin + me.st.D.uarm) / 148;
+  const steps = ['approach', 'jab', 'cross', 'kick', 'approach', 'punch3', 'round', 'wait', 'reset'];
+  const s = steps[demoStep % steps.length];
+  const next = () => { demoStep++; demoT = 0; };
+  input.left = input.right = 0;
+  if (s === 'approach') { if (op.state === 'ragdoll') return; if (gap > want) input.right = 1; else next(); if (demoT > 3) next(); }
+  else if (s === 'jab' || s === 'cross') { if (demoT > .1 && me.state !== 'attack') { startAtk(me, s); next(); } }
+  else if (s === 'kick') { if (me.state !== 'attack' && demoT > .35) { startAtk(me, 'kick'); next(); } }
+  else if (s === 'punch3') { if (me.state !== 'attack' && demoT > .3) { punch(me); if (me.combo >= 3) next(); } }
+  else if (s === 'round') { if (me.state !== 'attack' && demoT > .3) { startAtk(me, 'round'); next(); } }
+  else if (s === 'wait') { if (demoT > 2.6 && op.state !== 'ragdoll') next(); }
+  else if (s === 'reset') { if (op.x < PV.W * .62) op.aiMove = 1; else op.aiMove = 0;
+    if (me.x > PV.W * .3) input.left = 1; else input.left = 0;
+    if (!op.aiMove && !input.left) { me.face = 1; next(); } if (demoT > 4) next(); }
+}
+function drawPreview() {
+  ctx = pctx; ctx.setTransform(PV.dpr, 0, 0, PV.dpr, 0, 0);
+  ctx.drawImage(bgc, 0, 0, PV.W, PV.H);
+  for (const c of [op, me]) {
+    const J = c.joints, rag = c.state === 'ragdoll', px = rag ? J.pelvis.x : c.x, h = rag ? clamp((PV.gy - J.pelvis.y) / 150, 0, 1) : 0;
+    ctx.globalAlpha = .35 * c.alpha * (1 - h * .7); ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(px, PV.gy + 2, (rag ? 46 : 26) * c.S, 5 * c.S, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
+  }
+  drawFighter(op); drawFighter(me);
+  for (const p of parts) { const a = 1 - p.t / p.life; ctx.fillStyle = p.col + a.toFixed(2) + ')';
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (p.spark ? 1 : 1 + p.t * 2), 0, TAU); ctx.fill(); }
+  ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.font = '700 12px system-ui,sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText(demo ? 'DEMO (tap any button to take over)' : 'YOU', 10, 18);
+}
+function update(dt) {
+  T += dt;
+  if (hitstop > 0) { hitstop -= dt; return; }
+  runDemo(dt);
+  updF(me, dt, op); updF(op, dt, me);
+  if (me.state !== 'ragdoll' && op.state !== 'ragdoll') {
+    const minD = 34 * me.S; if (op.x - me.x < minD && op.x >= me.x) { const push = (minD - (op.x - me.x)) / 2; me.x -= push; op.x += push; }
+    if (me.state === 'idle' || me.state === 'walk') me.face = op.x >= me.x ? 1 : -1;
+    if (op.state === 'idle' || op.state === 'walk') op.face = me.x >= op.x ? 1 : -1;
+  }
+  for (const p of parts) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; if (!p.spark) p.vy += 60 * dt; }
+  for (let i = parts.length - 1; i >= 0; i--) if (parts[i].t > parts[i].life) parts.splice(i, 1);
+}
+
+function takeOver() { if (demo) { demo = false; input.left = input.right = 0; op.aiMove = 0; document.getElementById('bDemo').classList.remove('on'); } }
+function act(k, down) {
+  if (k === 'demo') { if (down) { demo = !demo; document.getElementById('bDemo').classList.toggle('on', demo); demoStep = 0; demoT = 0; input.left = input.right = 0; } return; }
+  if (k === 'left' || k === 'right') { if (down) takeOver(); input[k] = down ? 1 : 0; return; }
+  if (!down) return;
+  takeOver();
+  if (k === 'punch') punch(me);
+  else if (k === 'kick') startAtk(me, 'kick');
+  else if (k === 'round') startAtk(me, 'round');
+  else if (k === 'rag') startRag(op, me.x <= op.x ? 1 : -1, 420, 700);
+  else if (k === 'self') startRag(me, -me.face, 320, 620);
+}
+document.querySelectorAll('[data-k]').forEach(bt => {
+  bt.addEventListener('pointerdown', e => { e.preventDefault(); try { bt.setPointerCapture(e.pointerId); } catch (err) {} bt.classList.add('on'); act(bt.dataset.k, true); });
+  const up = e => { e.preventDefault(); if (bt.dataset.k !== 'demo') bt.classList.remove('on'); act(bt.dataset.k, false); };
+  bt.addEventListener('pointerup', up); bt.addEventListener('pointercancel', up);
+  bt.addEventListener('contextmenu', e => e.preventDefault());
+});
+document.getElementById('prev').addEventListener('click', () => select(sel - 1));
+document.getElementById('next').addEventListener('click', () => select(sel + 1));
+const KM = { KeyA:'left', ArrowLeft:'left', KeyD:'right', ArrowRight:'right', KeyJ:'punch', KeyK:'kick', KeyL:'round', KeyR:'rag', KeyT:'self', KeyM:'demo' };
+addEventListener('keydown', e => {
+  if (e.repeat) return;
+  if (/^Digit[1-6]$/.test(e.code)) { select(+e.code.slice(5) - 1); return; }
+  if (e.code === 'BracketLeft') { select(sel - 1); return; } if (e.code === 'BracketRight') { select(sel + 1); return; }
+  const k = KM[e.code]; if (k) { e.preventDefault(); act(k, true); }
+});
+addEventListener('keyup', e => { const k = KM[e.code]; if (k) act(k, false); });
+document.addEventListener('gesturestart', e => e.preventDefault());
+
+function resize() { layoutLineup(); layoutPreview(); }
+let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(resize, 120); });
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (!window.__frozen) { update(dt); drawLineup(dt); drawFaces(dt); drawHairs(dt); drawPreview(); }
+  requestAnimationFrame(frame);
+}
+resize();
+const fa = document.getElementById('fa'), fctx = fa.getContext('2d');
+let FA = null, heads = [];
+function layoutFaces() {
+  const W = fa.clientWidth || 360, cols = W < 700 ? 2 : 3, rows = 6 / cols, cw = W / cols, ch = Math.round(Math.min(300, cw * 1.05)), dpr = Math.min(devicePixelRatio || 1, 3);
+  fa.style.height = ch * rows + 'px'; fa.width = Math.round(W * dpr); fa.height = Math.round(ch * rows * dpr); FA = { W, cols, cw, ch, dpr, H: ch * rows };
+  const S = (ch - 34) / 74;
+  heads = FACES.map((f, i) => { const x = (i % cols + .5) * cw, y = Math.floor(i / cols) * ch;
+    const c = makeFighter(STYLES[0], null, 0, 0, S, 1); c.fi = i; c.pose = Object.assign({}, POSE_SHOW, { aF1:.05, aF2:.25, aB1:-.2, aB2:.3 }); c.joints = solveFK(c);
+    c.x = x - (c.joints.head.x - c.x) + 2 * S; c.y = y + ch * .43 - (c.joints.head.y - c.y); c.joints = solveFK(c); resetJig(c); updateJig(c, 1 / 60); return c; });
+}
+function drawFaces(dt) {
+  if (!FA || Math.abs(FA.W - fa.clientWidth) > 1) layoutFaces();
+  ctx = fctx; const g = fctx; g.setTransform(FA.dpr, 0, 0, FA.dpr, 0, 0); g.clearRect(0, 0, FA.W, FA.H);
+  heads.forEach((c, i) => { const x = (i % FA.cols) * FA.cw + 4, y = Math.floor(i / FA.cols) * FA.ch + 4, w = FA.cw - 8, h = FA.ch - 8;
+    g.save(); g.beginPath(); g.roundRect(x, y, w, h, 12); g.clip(); g.fillStyle = '#4a3a66'; g.fillRect(x, y, w, h);
+    c.joints = solveFK(c); updateJig(c, dt); drawFighter(c);
+    g.fillStyle = 'rgba(12,6,20,.85)'; g.fillRect(x, y + h - 26, w, 26); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '800 13px system-ui,sans-serif'; g.fillText(FACES[i].name, x + w / 2, y + h - 9); g.restore();
+    g.beginPath(); g.roundRect(x, y, w, h, 12); g.lineWidth = i === faceSel ? 4 : 1; g.strokeStyle = i === faceSel ? '#ff7ab0' : '#8a78a8'; g.stroke(); });
+  document.getElementById('pick').textContent = 'Your pick: ' + STYLES[sel].name + ' (' + STYLES[sel].label + ') + Face ' + FACES[faceSel].name + ' + Hair ' + HAIRS[hairSel][1];
+}
+fa.addEventListener('click', e => { const r = fa.getBoundingClientRect(), i = Math.floor((e.clientY - r.top) / FA.ch) * FA.cols + Math.floor((e.clientX - r.left) / FA.cw); if (i >= 0 && i < 6) faceSel = i; });
+
+const ha = document.getElementById('ha'), hctx = ha.getContext('2d');
+let HA = null, dos = [];
+function layoutHairs() {
+  const W = ha.clientWidth || 360, cols = W < 700 ? 2 : 3, rows = 6 / cols, cw = W / cols, ch = Math.round(Math.min(300, cw * 1.05)), dpr = Math.min(devicePixelRatio || 1, 3);
+  ha.style.height = ch * rows + 'px'; ha.width = Math.round(W * dpr); ha.height = Math.round(ch * rows * dpr); HA = { W, cols, cw, ch, dpr, H: ch * rows };
+  const S = (ch - 34) / 128;
+  dos = HAIRS.map((f, i) => { const x = (i % cols + .5) * cw, y = Math.floor(i / cols) * ch;
+    const c = makeFighter(STYLES[0], null, 0, 0, S, 1); c.hi = i; resetJig(c); c.pose = Object.assign({}, POSE_SHOW, { aF1:.05, aF2:.25, aB1:-.2, aB2:.3 }); c.joints = solveFK(c);
+    c.x = x - (c.joints.head.x - c.x) + 2 * S; c.y = y + ch * .30 - (c.joints.head.y - c.y); c.joints = solveFK(c); resetJig(c); updateJig(c, 1 / 60); return c; });
+}
+function drawHairs(dt) {
+  if (!HA || Math.abs(HA.W - ha.clientWidth) > 1) layoutHairs();
+  ctx = hctx; const g = hctx; g.setTransform(HA.dpr, 0, 0, HA.dpr, 0, 0); g.clearRect(0, 0, HA.W, HA.H);
+  dos.forEach((c, i) => { const x = (i % HA.cols) * HA.cw + 4, y = Math.floor(i / HA.cols) * HA.ch + 4, w = HA.cw - 8, h = HA.ch - 8;
+    g.save(); g.beginPath(); g.roundRect(x, y, w, h, 12); g.clip(); g.fillStyle = '#4a3a66'; g.fillRect(x, y, w, h);
+    c.joints = solveFK(c); updateJig(c, dt); drawFighter(c);
+    g.fillStyle = 'rgba(12,6,20,.85)'; g.fillRect(x, y + h - 26, w, 26); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '800 13px system-ui,sans-serif'; g.fillText(HAIRS[i][1], x + w / 2, y + h - 9); g.restore();
+    g.beginPath(); g.roundRect(x, y, w, h, 12); g.lineWidth = i === hairSel ? 4 : 1; g.strokeStyle = i === hairSel ? '#ff7ab0' : '#8a78a8'; g.stroke(); });
+}
+ha.addEventListener('click', e => { const r = ha.getBoundingClientRect(), i = Math.floor((e.clientY - r.top) / HA.ch) * HA.cols + Math.floor((e.clientX - r.left) / HA.cw); if (i >= 0 && i < 6) hairSel = i; });
+window.__bt = { STYLES, HT, select, act, get me() { return me; }, get op() { return op; }, startRag, startAtk, ATK, sampleKeys, solveFK,
+  setMode: m => { luMode = m; }, get lineup() { return lineup; }, setDemo: v => { demo = v; }, update, drawLineup, drawPreview, get T() { return T; }, set T(v) { T = v; } };
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
