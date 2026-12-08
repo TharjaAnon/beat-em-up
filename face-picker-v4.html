@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Gacha Face Picker v4</title>
+<style>
+:root{--bg:#1b1630;--card:#2a2347;--ink:#f3eefc;--mut:#a79cc8;--acc:#ff5fa8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px system-ui,sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+header{position:sticky;top:0;z-index:5;background:#241d3dee;backdrop-filter:blur(6px);padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top));display:flex;flex-wrap:wrap;gap:10px;align-items:center;border-bottom:1px solid #4b3f78}
+h1{font-size:17px;margin:0 8px 0 0}
+button{background:#3b3166;color:var(--ink);border:0;border-radius:8px;padding:8px 12px;cursor:pointer;font:inherit}button.on{background:var(--acc)}
+.grp{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0}.grp b{font-size:11px;color:var(--mut);text-transform:uppercase;width:42px}
+.sw{display:inline-block;width:24px;height:24px;border-radius:50%;border:2px solid #0006;cursor:pointer}.sw.on{outline:2px solid #fff}
+input[type=color]{width:30px;height:26px;border:0;padding:0;background:none}
+#panel{display:flex;gap:16px;padding:14px;max-width:1100px;margin:14px auto 0;background:var(--card);border-radius:14px;flex-wrap:wrap;align-items:flex-start}
+#big{width:min(100%,330px)}#big svg,.card svg{display:block;width:100%;height:auto;border-radius:12px;background:linear-gradient(#4a3d7a,#33295a)}
+#side{flex:1;min-width:240px}#side h2{margin:0 0 6px;font-size:16px}.btns{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+pre{background:#150f27;padding:8px;border-radius:8px;white-space:pre-wrap;font-size:11px;max-height:120px;overflow:auto}
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;padding:14px;max-width:1100px;margin:auto}
+@media(min-width:600px){main{grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px}}
+.card{background:var(--card);border-radius:14px;padding:6px;cursor:pointer;border:2px solid transparent;text-align:center}
+.card:hover{border-color:#7a66c0}.card.on{border-color:var(--acc)}.card h3{margin:6px 0 2px;font-size:12px;font-weight:600}
+</style></head><body>
+<header><h1>Gacha Face Picker</h1><span id="tabs"><button data-t="f" class="on">Faces</button> <button data-t="e">Eyes</button> <button data-t="h">Hair</button></span></header>
+<div id="panel"><div id="big"></div><div id="side"><h2 id="pn"></h2>
+<div class="grp"><b>Skin</b><span id="skin"></span></div>
+<div class="grp"><b>Hair</b><span id="hair"></span><input type="color" id="hcp" title="Custom hair colour"></div>
+<div class="grp"><b>Eyes</b><span id="eyec"></span></div>
+<div class="btns"><button id="zm">Zoom: face / full</button><button id="rnd">🎲 Randomize</button><button id="cp">Copy settings JSON</button></div><pre id="spec"></pre></div></div>
+<main id="grid"></main>
+<script>
+/* ===== colour helpers: hue-shifted cel tones ===== */
+const f=n=>Math.round(n*10)/10,P=a=>a.map(f).join(',');
+const H2=h=>{const n=parseInt(h.slice(1),16),r=(n>>16)/255,g=(n>>8&255)/255,b=(n&255)/255,M=Math.max(r,g,b),m=Math.min(r,g,b),l=(M+m)/2,d=M-m,s=d?d/(1-Math.abs(2*l-1)):0,k=d?M==r?((g-b)/d+6)%6:M==g?(b-r)/d+2:(r-g)/d+4:0;return[k*60,s,l]};
+const T=(h,dh,ds,dl)=>{let[a,s,l]=H2(h);a=(a+dh+360)%360;s=Math.min(1,Math.max(0,s+ds));l=Math.min(.97,Math.max(.03,l+dl));const q=n=>{const k=(n+a/30)%12,w=s*Math.min(l,1-l);return Math.round(255*(l-w*Math.max(-1,Math.min(k-3,9-k,1))))};return'#'+[q(0),q(8),q(4)].map(x=>x.toString(16).padStart(2,'0')).join('')};
+const dh=h=>{const d=((270-H2(h)[0]+540)%360)-180;return Math.max(-14,Math.min(14,d*.14))};
+const SK=h=>({b:h,s:T(h,dh(h),0,-.09),n:T(h,dh(h),.02,-.2)});
+const HP=h=>{const d=dh(h);return{b:h,s:T(h,d,-.02,-.17),h:T(h,-d*.6,.1,.22),r:T(h,0,-.1,.34),l:T(h,d,.1,-.4),o:T(h,d,.1,-.5),k:T(h,d,.05,-.08),k2:T(h,d,.08,-.24)}};
+/* ===== vector primitives ===== */
+// tapered, curved filled stroke from (x1,y1) to (x2,y2): width w0 -> w1
+const tp=(x1,y1,x2,y2,w0,w1,b=0)=>{const dx=x2-x1,dy=y2-y1,l=Math.hypot(dx,dy)||1,nx=-dy/l,ny=dx/l,cx=(x1+x2)/2+nx*b,cy=(y1+y2)/2+ny*b,o=(w0+w1)*.2;
+ return`M${P([x1+nx*w0/2,y1+ny*w0/2])}Q${P([cx+nx*o,cy+ny*o])} ${P([x2+nx*w1/2,y2+ny*w1/2])}L${P([x2-nx*w1/2,y2-ny*w1/2])}Q${P([cx-nx*o,cy-ny*o])} ${P([x1-nx*w0/2,y1-ny*w0/2])}Z`};
+const TP=(c,...a)=>`<path d="${tp(...a)}" fill="${c}"/>`;
+// hair lock: tapered clump with pointed tip. b=bow, rt=root width factor, sh=lateral shift toward shade side, k=width scale
+const lk=(x0,y0,x1,y1,w,b=0,rt=1,sh=0,k=1)=>{const dx=x1-x0,dy=y1-y0,l=Math.hypot(dx,dy)||1,nx=-dy/l,ny=dx/l,o=sh*(nx+ny>0?1:-1),h=w*k/2;
+ const Q=(s,m)=>{const q=4*s*(1-s)*b+m+o;return[x0+dx*s+nx*q,y0+dy*s+ny*q]};
+ return`M${P(Q(0,h*rt))}C${P(Q(.3,h*1.08))} ${P(Q(.7,h*.64))} ${f(x1+nx*o)},${f(y1+ny*o)}C${P(Q(.7,-h*.64))} ${P(Q(.3,-h*1.08))} ${P(Q(0,-h*rt))}Z`};
+const bz=(p,t)=>{const u=1-t;return[0,1].map(i=>u*u*u*p[0][i]+3*u*u*t*p[1][i]+3*u*t*t*p[2][i]+t*t*t*p[3][i])};
+const star=(x,y,s)=>`M${x},${f(y-s)}Q${x},${y} ${f(x+s)},${y}Q${x},${y} ${x},${f(y+s)}Q${x},${y} ${f(x-s)},${y}Q${x},${y} ${x},${f(y-s)}Z`;
+/* ===== eyes: [halfWidth,openHeight,outerTilt,lid,irisScale,wingFlick,lowerLash,lashLen,pupil, brow:[gap,angle,w0,w1,bow]] ===== */
+const EYES=[
+['Large Round',[13,11.5,.5,0,1.08,1.5,0,2.4,'r',[9,-.5,2.2,.7,-2]]],
+['Tareme Gentle',[13.5,9.5,-3.2,0,1,.5,0,2.4,'r',[9,-3.5,2.4,.8,-1.5]]],
+['Tsurime Sharp',[13.5,7.2,4.8,0,.92,5.5,0,3.5,'r',[7.5,5,2.8,.9,1]]],
+['Sleepy Half-Lid',[13.2,8,-1,.42,1,1.5,0,2.6,'r',[10,-1.6,2.2,.9,-1.6]]],
+['Cat-Like',[14,7.8,3.6,0,.95,6.5,0,3,'s',[8.5,3,2.2,.7,-1]]],
+['Mature Narrow',[14,6.2,1.6,.1,1,4.5,1,6,'r',[9,.5,2,.5,-2.4]]],
+['Wide Surprised',[12.5,13,0,0,.7,.8,0,2.2,'r',[11.5,0,2,.8,-3]]],
+['Smug Lidded',[13,7,1.2,.32,1,2.6,0,3,'r',[8,2.4,2.4,.7,.6]]],
+['Soft Almond',[13.8,8.8,1.8,0,1,3,0,3,'r',[9,1,2.2,.6,-1.8]]],
+['Innocent Droopy',[12.8,12.2,-2.2,0,1.05,1,0,2.3,'r',[10,-3,2.4,.8,-1.4]]],
+['Cool Stare',[13.8,6.6,2.4,.12,.86,4.2,0,3.4,'r',[7,3.2,2.6,.8,.4]]],
+['Sparkle Idol',[13.2,11.8,.8,0,1.08,2.4,0,3,'r',[9.5,-1,2.2,.7,-2.2]]],
+['Glam Lash',[14,8.6,1.2,0,1,4,1,5.5,'r',[9,1.4,2.4,.6,-2]]],
+['Gentle Downcast',[13.4,8,-3,.22,1,1.2,1,4,'r',[10,-3,2.2,.8,-1.4]]]];
+function eyeDef(u,E,ec,sp){
+ const[a,h0,t,ld,s,wg,lo,fl,pu]=E,h=h0*(1-ld),LC='#2e1a30';
+ const c1=[-.6*a,1-1.35*h],c2=[.5*a,1-1.3*h-.5*t],P3=[a,1-t],up=`M${-a},1C${P(c1)} ${P(c2)} ${P(P3)}`;
+ const l1=[.5*a,1-.7*t+.38*h],l2=[-.5*a,1+.42*h],lowD=`M${P(P3)}C${P(l1)} ${P(l2)} ${-a},1`,r=h*.74*s,cy=1-h*.3,rx=r*.86;
+ let g=`<clipPath id="${u}c"><path d="${up}C${P(l1)} ${P(l2)} ${-a},1Z"/></clipPath><path d="${up}C${P(l1)} ${P(l2)} ${-a},1Z" fill="#fcfbff"/><g clip-path="url(#${u}c)">`;
+ g+=`<ellipse cy="${f(cy)}" rx="${f(rx)}" ry="${f(r)}" fill="url(#${u}ig)"/><ellipse cy="${f(cy+r*.52)}" rx="${f(rx*.6)}" ry="${f(r*.38)}" fill="${T(ec,10,.1,.3)}" opacity=".55"/>`;
+ g+=pu=='s'?`<ellipse cy="${f(cy)}" rx="${f(r*.12)}" ry="${f(r*.82)}" fill="#1a1022"/>`:`<ellipse cy="${f(cy+r*.05)}" rx="${f(r*.3)}" ry="${f(r*.46)}" fill="#1a1022"/>`;
+ g+=`<ellipse cy="${f(cy)}" rx="${f(rx)}" ry="${f(r)}" fill="none" stroke="${T(ec,0,0,-.38)}" stroke-width="1"/>`;
+ g+=`<ellipse cx="${f(-r*.36)}" cy="${f(cy-r*.42)}" rx="${f(r*.27)}" ry="${f(r*.32)}" fill="#fff"/>`;
+ g+=sp?`<path d="${star(f(r*.4),f(cy+r*.4),f(r*.3))}" fill="#fff"/>`:`<circle cx="${f(r*.4)}" cy="${f(cy+r*.42)}" r="${f(r*.13)}" fill="#fff"/>`;
+ g+=`<circle cx="${f(-r*.5)}" cy="${f(cy+r*.34)}" r="${f(r*.07)}" fill="#fff" opacity=".9"/>`;
+ g+=`<path d="${up}" fill="none" stroke="#6b4a9a" stroke-opacity=".3" stroke-width="${f(2.4+h*.3)}" transform="translate(0 ${f(1.4+h*.16)})"/></g>`;
+ g+=`<path d="${lowD}" fill="none" stroke="${LC}" stroke-opacity=".8" stroke-width=".9" stroke-linecap="round"/>`;
+ if(lo)for(const[tt,dx,dy]of[[.05,1.6,2.6],[.22,.9,2.6],[.42,.2,2.4]]){const q=bz([P3,l1,l2,[-a,1]],tt);g+=TP(LC,q[0],q[1],q[0]+dx*1.2,q[1]+dy,1,.1,.3)}
+ // thick upper lash line tapering to a pointed outer flick
+ const tk=2.1,tip=[a+wg*.65,1-t-wg*.5];
+ g+=`<path d="M${-a},1C${P(c1)} ${P(c2)} ${P(P3)}L${P(tip)}C${P([c2[0],c2[1]-2*tk])} ${P([c1[0],c1[1]-1.4*tk])} ${-a},1Z" fill="${LC}"/>`;
+ for(const tt of[.62,.8,.94]){const q=bz([[-a,1],c1,c2,P3],tt);g+=TP(LC,q[0],q[1],q[0]+fl*(.45+tt*.5),q[1]-fl*(.55+tt*.15),1.5,.1,-.5)}
+ if(ld>0)g+=`<path d="M${f(-.8*a)},${f(1-h0*.85)}Q0,${f(1-h0*1.55)} ${f(a*.95)},${f(1-t-h0*.5)}" fill="none" stroke="${LC}" stroke-opacity=".5" stroke-width=".8" stroke-linecap="round"/>`;
+ return g}
+/* ===== faces: name, [cheekHalfWidth,chinY,chinHalfWidth,roundness], eye, nose, mouth, blush, lip, accents ===== */
+const FACES=[
+['Sweet Idol',[48,178,15,.12],0,'d','smile','s',0,[]],
+['Cool Beauty',[45,187,7,.08],10,'l','smirk','',0,[]],
+['Gentle Angel',[47,180,13,.11],1,'d','smile','h',0,[]],
+['Sleepy Dreamer',[47,179,14,.11],3,'d','pout','s',0,[]],
+['Tsundere',[46,185,8,.08],2,'d','fang','h',0,[]],
+['Elegant Onee-san',[45,193,10,.08],5,'w','parted','','#c0405c',['mole']],
+['Gentle Mama',[47,191,11,.09],13,'l','parted','s','#d2607a',['mole']],
+['Genki Spark',[49,176,16,.13],6,'d','ah','s',0,['freckle']],
+['Smug Rival',[45,186,8,.08],7,'l','smirk','',0,[]],
+['Cat Trickster',[45,184,8,.09],4,'d','cat','h',0,[]],
+['Doll Pout',[48,177,14,.12],9,'d','pout','s','#e07a98',[]],
+['Starlit Idol',[48,179,14,.12],11,'d','smile','s',0,['shine']],
+['Mystic Mage',[44,190,8,.08],12,'w','parted','','#a94464',['tear']],
+['Soft Almond',[47,182,12,.1],8,'l','smile','h',0,[]]];
+/* ===== hair builders (specs: [x0,y0,x1,y1,width,bow,rootFactor]) ===== */
+const mir=s=>[200-s[0],s[1],200-s[2],s[3],s[4],-s[5],s[6]],both=a=>a.flatMap(s=>[s,mir(s)]);
+const bk=(len,fl,n,wv)=>Array.from({length:n},(_,i)=>{const u=i/(n-1),c=Math.abs(2*u-1);return[100+(u-.5)*86,80,100+(u-.5)*(96+fl),len-14*c+(i%2)*9,24,(i%2?1:-1)*wv,1]});
+const sd=(len,w,fl,wv,n,side=0)=>{const o=[];for(let k=0;k<n;k++){const s=[47+k*5,68+k*6,41-fl+k*7,len-k*18,w-k*3,wv*(k?-1:1),1];if(side!=2)o.push(s);if(side!=1)o.push(mir(s))}return o};
+const fr=(n,TW,t0,ya,yl,sk,bd,w,j=0)=>Array.from({length:n},(_,i)=>{const u=i/(n-1),c=Math.abs(2*u-1);return[100+(u-.5)*72,42+14*c*c,100+(u-.5)*TW+sk,t0+ya*c+yl*u+(i%2)*j,w*1.3,(u-.5)*bd,1]});
+const chain=(x0,y0,x1,y1,n,w,am)=>Array.from({length:n},(_,i)=>{const s=i/n,e=Math.min(1,(i+1.7)/n),q=i%2?-am:am;return[x0+(x1-x0)*s+q,y0+(y1-y0)*s,x0+(x1-x0)*e-q,y0+(y1-y0)*e,w,0,.45]});
+const drl=(x,y,n)=>Array.from({length:n},(_,i)=>{const q=i%2?6:-6;return[x+q,y+i*15,x-q,y+i*15+21,22,0,.6]});
+const ringA=Array.from({length:12},(_,i)=>{const a=Math.PI*i/12,b=Math.PI*(i+1.5)/12;return[100-47*Math.cos(a),100-56*Math.sin(a),100-47*Math.cos(b),100-56*Math.sin(b),13,(i%2?2.4:-2.4),.45]});
+const curls=a=>a.map(s=>{const d=s[2]<100?-1:1;return[s[2],s[3]+2,s[2]+d*13,s[3]-8,11,d*5,.6]});
+const rib=(x,y)=>`<g stroke="#5a1a2e" stroke-width="1.5" stroke-linejoin="round" fill="#ee5373"><path d="M${x},${y}C${x-6},${y-9} ${x-17},${y-8} ${x-15},${y}C${x-17},${y+8} ${x-6},${y+9} ${x},${y}Z"/><path d="M${x},${y}C${x+6},${y-9} ${x+17},${y-8} ${x+15},${y}C${x+17},${y+8} ${x+6},${y+9} ${x},${y}Z"/><circle cx="${x}" cy="${y}" r="3.2" fill="#d63d5f"/></g>`;
+const bun=(c,u,x,y,r)=>`<clipPath id="${u}b${x}"><circle cx="${x}" cy="${y}" r="${r}"/></clipPath><circle cx="${x}" cy="${y}" r="${r}" fill="${c.o}" stroke="${c.o}" stroke-width="4.6"/><circle cx="${x}" cy="${y}" r="${r}" fill="${c.s}"/><g clip-path="url(#${u}b${x})"><circle cx="${x-r*.22}" cy="${y-r*.22}" r="${r*.96}" fill="${c.b}"/></g><circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${c.l}" stroke-opacity=".7" stroke-width=".9"/><path d="M${x-r*.75},${y+r*.2}Q${x-r*.2},${y-r*.8} ${x+r*.65},${y-r*.25}M${x-r*.5},${y+r*.6}Q${x+r*.1},${y-r*.2} ${x+r*.7},${y+r*.15}" fill="none" stroke="${c.l}" stroke-opacity=".4" stroke-width=".9"/><path d="M${x-r*.7},${y-r*.15}Q${x-r*.4},${y-r*.78} ${x+r*.15},${y-r*.74}" fill="none" stroke="${c.h}" stroke-width="2.2" stroke-linecap="round" opacity=".9"/>`;
+const HS=[
+{n:'Hime Cut',b:bk(216,8,9,3),m:sd(214,16,0,2,2),f:fr(7,100,86,2,0,0,0,19,5)},
+{n:'High Ponytail',b:[[134,44,176,150,22,10,1],[134,44,192,122,16,-9,1],[134,44,168,198,18,7,1],[134,44,182,172,14,-5,1]],m:sd(140,12,-4,2,1),f:fr(8,98,104,0,-34,-6,2.5,15,4),x:rib(134,46)},
+{n:'Low Side Ponytail',b:bk(128,-40,5,0),m:[...sd(150,13,0,2,2,1),[146,70,148,122,12,0,1],[144,110,154,222,22,-6,1],[144,110,168,206,16,7,1],[144,110,140,228,16,5,1]],f:fr(8,98,104,0,-34,-6,2.5,15,4),x:rib(144,110)},
+{n:'Twin Tails',b:[...both([[56,58,22,176,22,-9,1],[56,58,10,212,16,8,1],[56,58,36,228,14,-6,1]]),...bk(120,-44,5,0)],m:sd(142,12,-2,2,1),f:fr(8,104,76,24,0,0,3.5,15,4),x:rib(55,60)+rib(145,60)},
+{n:'Twin Buns',bx:(c,u)=>bun(c,u,62,44,17)+bun(c,u,138,44,17),b:bk(160,-20,7,1),m:sd(198,13,0,2,2),f:fr(8,104,76,24,0,0,3.5,15,4)},
+{n:'Wavy Long',b:bk(224,16,10,13),m:sd(216,15,3,9,2),f:fr(8,100,84,20,0,0,3,17,5)},
+{n:'Loose Curls',b:[...bk(212,24,11,18),...curls(bk(212,24,11,18).filter((_,i)=>i%2==0))],m:[...sd(204,15,6,12,2),...curls(sd(204,15,6,12,1))],f:fr(8,100,80,22,0,0,3.5,15,5)},
+{n:'Short Bob',b:bk(154,-36,8,0),m:sd(162,14,-8,-2,2),f:fr(7,100,88,2,0,0,0,18,4)},
+{n:'Wolf Cut',b:bk(206,12,11,4),m:sd(196,13,2,5,3),f:fr(9,106,80,26,0,0,3.5,13,9)},
+{n:'Pixie',b:bk(140,-34,7,0),m:sd(126,11,-8,0,1),f:fr(9,100,66,12,0,-3,2,13,5)},
+{n:'Braided Crown',b:bk(174,-20,8,1),m:sd(182,13,-4,2,1),f:[...fr(7,96,90,0,16,0,1,16,5),...ringA]},
+{n:'Side Braid',b:bk(172,-12,8,0),m:[...sd(188,13,0,2,1,1),[142,66,146,112,13,0,1],...chain(142,104,127,218,9,14,4),[128,206,124,234,12,0,.5]],f:fr(8,98,104,0,-34,-6,2.5,15,4),x:rib(127,214)},
+{n:'Drill Curls',b:bk(214,6,9,2),m:[...both([...drl(44,84,8),...drl(30,118,6)])],f:fr(7,100,86,2,0,0,0,19,5)},
+{n:'Messy Bun',bx:(c,u)=>bun(c,u,100,34,19),b:[],m:[...both([[60,62,40,172,8,5,1],[66,66,58,152,7,-4,1]])],f:[...fr(8,104,78,24,0,0,3,14,6),[90,40,78,20,4,-3,.6],[112,40,124,20,4,3,.6]]},
+{n:'Long + Ahoge',b:bk(222,12,9,3),m:sd(214,15,2,2,2),f:[[100,40,110,8,7,-7,.7],[110,10,94,2,4,4,.6],...fr(8,98,104,0,-34,-6,2.5,15,4)]}];
+/* layer renderer: silhouette pass (thick line), fill pass (thin inner lines), cel shadow bands, strand highlights */
+function layer(u,id,sp,c,cap,shade){
+ const D=sp.map(s=>lk(...s));if(cap)D.unshift(cap);let s=`<g stroke-linejoin="round">`;
+ s+=D.map(d=>`<path d="${d}" fill="${c.o}" stroke="${c.o}" stroke-width="4.6"/>`).join('')+D.map(d=>`<path d="${d}" fill="${c.b}" stroke="${c.l}" stroke-opacity=".6" stroke-width=".9"/>`).join('');
+ s+=`<clipPath id="${u}${id}"><path d="${D.join('')}"/></clipPath><g clip-path="url(#${u}${id})">`;
+ if(cap)s+=`<path d="${cap}" fill="none" stroke="${c.r}" stroke-width="1.5" opacity=".8" transform="translate(-2.6 0)"/>`;if(shade)s+=`<path d="M40,98C44,130 60,150 100,150C140,150 156,130 160,98L160,128L40,128Z" fill="${c.s}" opacity=".5"/>`;
+ for(const q of sp){const[x0,y0,x1,y1,w,b,rt]=q,dx=x1-x0,dy=y1-y0;s+=`<path d="${lk(x0,y0,x1,y1,w,b,rt,w*.31,.36)}" fill="${c.s}"/>`;
+  if(w>9)s+=`<path d="${lk(x0+dx*.14,y0+dy*.14,x0+dx*.76,y0+dy*.76,w,b*.6,1,-w*.2,.2)}" fill="${c.h}" opacity=".8"/>`}
+ if(cap&&!shade)s+=`</g><path d="M56,72C56,52 72,36 100,36C128,36 144,52 144,72C138,60 122,52 100,52C78,52 62,60 56,72Z" fill="${c.b}"/><g>`;return s+'</g></g>'}
+const DOME='M44,98C40,56 66,32 100,32C134,32 160,56 156,98C150,80 138,64 124,58Q100,50 76,58C62,64 50,80 44,98Z',CAP='M44,98C40,56 66,32 100,32C134,32 160,56 156,98L153,132L47,132Z';
+/* ===== mouths ===== */
+function mouth(k,lp){
+ const M='#7a2b3f',l2=T(lp,-6,.04,-.13),hi=(x,y,rx)=>`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry=".8" fill="#fff" opacity=".6"/>`;
+ const two=(a,b,c,d,e,g,b1,b2)=>TP(M,a,b,c,d,.3,1.5,b1)+TP(M,c,d,e,g,1.5,.3,b2);
+ if(k=='smile')return two(93.5,156.6,100,159,106.5,157,1.2,1.2)+TP(M,93.5,156.6,92,155.4,1,.1);
+ if(k=='smirk')return two(93.5,159,100,159.5,107,156,.4,1.4)+TP(M,107,156,108.6,154.8,1.3,.1);
+ if(k=='cat')return two(93,157,100,158.4,107,157,2.2,2.2);
+ if(k=='fang')return two(93.5,157,100,159,106.5,156.4,1.2,1.2)+`<path d="M95.6,158.1L98.4,158.6L96.9,161.8Z" fill="#fff" stroke="${M}" stroke-width=".7" stroke-linejoin="round"/>`;
+ if(k=='ah')return`<path d="M94,157.4Q100,155.8 106,157.4C105,167 95,167 94,157.4Z" fill="#8d2a45" stroke="${M}" stroke-width="1.2" stroke-linejoin="round"/><clipPath id="mah"><path d="M94,157.4Q100,155.8 106,157.4C105,167 95,167 94,157.4Z"/></clipPath><g clip-path="url(#mah)"><ellipse cx="100" cy="165" rx="5" ry="3.4" fill="#ff8aa0"/></g><path d="M95.4,157.5Q100,156.6 104.6,157.5L104.3,159.4Q100,158.7 95.7,159.4Z" fill="#fff"/>`;
+ if(k=='pout')return`<path d="M95.5,158.6Q100,164.6 104.5,158.6Q100,159.6 95.5,158.6Z" fill="${l2}"/><path d="M95,158.2Q97.6,155.4 100,157Q102.4,155.4 105,158.2Q100,159.8 95,158.2Z" fill="${lp}" stroke="${M}" stroke-width=".8" stroke-linejoin="round"/>${hi(100,161,1.8)}`;
+ return`<path d="M93.5,159Q100,167.6 106.5,159Q100,160.6 93.5,159Z" fill="${l2}" stroke="${M}" stroke-width=".7" stroke-linejoin="round"/><path d="M94.4,158.6Q100,160.6 105.6,158.6Q100,162.6 94.4,158.6Z" fill="#7d2440"/><path d="M92.6,158.2Q96.4,154.6 100,156.4Q103.6,154.6 107.4,158.2Q100,160.2 92.6,158.2Z" fill="${lp}" stroke="${M}" stroke-width=".9" stroke-linejoin="round"/>${hi(100,162,2)}`}
+/* ===== whole character ===== */
+let UID=0;
+function draw(S,vb){
+ const u='u'+(++UID)+'_',[,d,ei,nose,mk,bl,lipC,acc]=FACES[S.f],[,E]=EYES[S.e],Hr=HS[S.h],sk=SK(SKINS[S.sk]),c=HP(S.hc),cb={...c,b:c.k,s:c.k2},[w0,cy0,cw,rd]=d,w=w0+2,cy=cy0-8,LC='#3a2233',BL='#ff7b98',lp=lipC||'#e4808f';
+ const vx=(w-cw)*.28,vy=(cy-100)*rd,t=Math.min(1,.85*cw/vx),X=a=>100+a,N=a=>100-a;
+ const face=`M${N(w)},100C${N(w)},62 ${N(w*.56)},44 100,44C${X(w*.56)},44 ${X(w)},62 ${X(w)},100C${X(w)},${100+(cy-100)*.5} ${X(cw+vx)},${f(cy-vy)} ${X(cw)},${cy}C${f(X(cw-vx*t))},${f(cy+vy*t)} ${f(N(cw-vx*t))},${f(cy+vy*t)} ${N(cw)},${cy}C${N(cw+vx)},${f(cy-vy)} ${N(w)},${100+(cy-100)*.5} ${N(w)},100Z`;
+ const ec=S.ec,e=E,hw=e[0];
+ let g=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}"><defs><linearGradient id="${u}ig" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${T(ec,0,0,-.3)}"/><stop offset=".6" stop-color="${ec}"/><stop offset="1" stop-color="${T(ec,6,0,.2)}"/></linearGradient>`;
+ g+=`<g id="${u}E">${eyeDef(u,e,ec,acc.includes('shine')||S.e==11)}</g><g id="${u}B">${TP(T(S.hc,dh(S.hc),.04,-.16),-hw*.72,1-e[1]-e[9][0],hw,1-e[1]-e[9][0]-e[9][1],e[9][2],e[9][3],e[9][4])}</g>`;
+ g+=`<clipPath id="${u}f"><path d="${face}"/></clipPath></defs>`;
+ if(Hr.bx)g+=Hr.bx(cb,u);
+ g+=layer(u,'k',Hr.b,cb,CAP,1);
+ // neck, shoulders
+ g+=`<path d="M89,${cy-16}L89,210C94,216 106,216 111,210L111,${cy-16}Z" fill="${sk.b}" stroke="${LC}" stroke-width="2"/><path d="M89,${cy-16}L111,${cy-16}L111,${cy+10}Q100,${cy+19} 89,${cy+10}Z" fill="${sk.s}"/>`;
+ g+=`<path d="M22,240C24,222 62,212 84,206L100,228L116,206C138,212 176,222 178,240Z" fill="#ece8f8" stroke="${LC}" stroke-width="2.2" stroke-linejoin="round"/><path d="M100,228L84,206C70,212 40,224 30,240L60,240C68,226 86,222 100,228Z" fill="#cfc8ea"/><path d="M84,206L100,228L116,206Z" fill="${sk.b}" stroke="${LC}" stroke-width="1.6" stroke-linejoin="round"/><path d="M84,206L100,228L116,206" fill="none" stroke="${LC}" stroke-width="1.6" stroke-linejoin="round"/>`;
+ // ears
+ const ear=`<path d="M${X(w-3)},104C${X(w+10)},98 ${X(w+11)},125 ${X(w-2)},128Z" fill="${sk.b}" stroke="${LC}" stroke-width="2" stroke-linejoin="round"/><path d="M${X(w+4)},108Q${X(w+7)},116 ${X(w+3)},122" fill="none" stroke="${sk.n}" stroke-width=".9" stroke-linecap="round"/>`;
+ g+=ear+`<g transform="translate(200 0) scale(-1 1)">${ear}</g>`;
+ // face with cel shading
+ g+=`<path d="${face}" fill="${sk.b}"/><g clip-path="url(#${u}f)"><path d="M${X(w-10)},94C${X(w-4)},120 ${X(cw+14)},${cy-8} ${X(cw-6)},${cy+2}L${X(w+8)},${cy+8}L${X(w+8)},90Z" fill="${sk.s}"/>`;
+ g+=Hr.f.map(q=>`<path d="${lk(...q)}" fill="${sk.s}" transform="translate(2 6)"/>`).join('');
+ g+=`<ellipse cx="96" cy="${cy-9}" rx="5" ry="1.8" fill="#fff" opacity=".3"/><path d="${face}" fill="none" stroke="${T(SKINS[S.sk],6,-.05,.12)}" stroke-width="1.6" opacity=".9" transform="translate(-2.4 0)"/></g><path d="${face}" fill="none" stroke="${LC}" stroke-width="2.8" stroke-linejoin="round"/>`;
+ // blush
+ if(bl=='s')for(const x of[69,131])g+=`<ellipse cx="${x}" cy="134" rx="9" ry="4.6" fill="${BL}" opacity=".3"/><ellipse cx="${x}" cy="134" rx="5.2" ry="2.5" fill="${BL}" opacity=".3"/>`;
+ if(bl=='h')for(let i=0;i<3;i++){g+=TP(BL,62+i*5.5,137,65+i*5.5,131.4,1.5,.2)+TP(BL,138-i*5.5,137,135-i*5.5,131.4,1.5,.2)}
+ // eyes
+ g+=`<use href="#${u}E" transform="translate(126 114) scale(1.1)"/><use href="#${u}E" transform="translate(74 114) scale(-1.1 1.1)"/>`;
+ // nose
+ g+='<g transform="translate(0 -3)">';
+ if(nose=='l')g+=TP(sk.n,100.8,136.4,99.4,142,1.3,.2,-.7);
+ if(nose=='d')g+=`<ellipse cx="100" cy="142" rx="1.4" ry="1" fill="${sk.n}"/>`;
+ if(nose=='w')g+=`<path d="M98.6,140.6L101.8,140.8L100.2,144.4Z" fill="${sk.n}"/>`;
+ g+=mouth(mk,lp);
+ if(acc.includes('mole'))g+=`<circle cx="111" cy="166" r="1.2" fill="#4a2a32"/>`;
+ if(acc.includes('tear'))g+=`<circle cx="134" cy="127" r="1.1" fill="#4a2a32"/>`;
+ if(acc.includes('freckle'))for(const[a,b]of[[84,131],[88,133],[92,130.6],[108,130.6],[112,133],[116,131],[90,135.4],[110,135.4]])g+=`<circle cx="${a}" cy="${b}" r=".8" fill="#b06a58" opacity=".6"/>`;
+ g+='</g>';
+ g+=layer(u,'m',Hr.m,c);
+ g+=layer(u,'f',Hr.f,c,DOME);
+ // angel-ring highlight across the crown + brows
+ g+=`<path d="M58,72C64,44 136,44 142,72C130,55 70,55 58,72Z" fill="${c.h}" opacity=".8"/><path d="M64,78C67,68 73,63 80,60" fill="none" stroke="${c.h}" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>`;
+ g+=`<use href="#${u}B" transform="translate(126 114) scale(1.1)"/><use href="#${u}B" transform="translate(74 114) scale(-1.1 1.1)"/>`;
+ return g+(Hr.x||'')+'</svg>'}
+/* ===== UI ===== */
+const $=id=>document.getElementById(id),R=a=>a[Math.random()*a.length|0];
+const SKINS=['#ffe4d2','#f9d5bd','#f0c0a2','#dda583','#bf8461','#8f5e44'];
+const HC=[['Black','#3d3a55'],['Brown','#8a5638'],['Blonde','#f2cf75'],['Silver','#d8deea'],['Red','#d8465a'],['Pink','#f59cc2'],['Blue','#5b8fe6'],['Purple','#9a6be0'],['Teal','#3fc3b3']];
+const EC=['#d4506e','#4a86d0','#3aa77c','#c0762a','#8a4cc0','#e0534e','#38bccc','#e8b53c','#6a6a88','#f06aa0'];
+const VB={f:'30 28 140 168',e:'50 88 100 62',h:'0 0 200 240'};
+const st={f:0,e:0,h:0,sk:1,hc:HC[0][1],ec:EC[1],z:1,t:'f'};
+function sws(id,arr,key,get){arr.forEach((v,i)=>{const s=document.createElement('span');s.className='sw';s.style.background=get(v);s.onclick=()=>{st[key]=key=='sk'?i:get(v);if(key=='hc')$('hcp').value=st.hc;render()};$(id).appendChild(s)})}
+sws('skin',SKINS,'sk',c=>c);sws('hair',HC,'hc',c=>Array.isArray(c)?c[1]:c);sws('eyec',EC,'ec',c=>c);
+$('hcp').value=st.hc;$('hcp').oninput=e=>{st.hc=e.target.value;render()};
+const list=()=>st.t=='f'?FACES.map((x,i)=>[x[0],{f:i,e:x[2]},i==st.f]):st.t=='e'?EYES.map((x,i)=>[x[0],{e:i},i==st.e]):HS.map((x,i)=>[x.n,{h:i},i==st.h]);
+function render(){
+ document.querySelectorAll('#skin .sw').forEach((s,i)=>s.classList.toggle('on',i==st.sk));
+ document.querySelectorAll('#hair .sw').forEach((s,i)=>s.classList.toggle('on',HC[i][1]==st.hc));
+ document.querySelectorAll('#eyec .sw').forEach((s,i)=>s.classList.toggle('on',EC[i]==st.ec));
+ $('big').innerHTML=draw(st,st.z?VB.f:VB.h);
+ $('pn').textContent=`${FACES[st.f][0]} · ${EYES[st.e][0]} eyes · ${HS[st.h].n}`;
+ $('grid').innerHTML=list().map(([n,o,on],i)=>`<div class="card${on?' on':''}" data-i="${i}">${draw({...st,...o},VB[st.t])}<h3>${n}</h3></div>`).join('');
+ $('spec').textContent=JSON.stringify({face:FACES[st.f][0],eyes:EYES[st.e][0],hair:HS[st.h].n,skin:SKINS[st.sk],hairColor:st.hc,eyeColor:st.ec});
+}
+$('grid').onclick=ev=>{const c=ev.target.closest('.card');if(!c)return;Object.assign(st,list()[+c.dataset.i][1]);render();scrollTo({top:0,behavior:'smooth'})};
+$('tabs').onclick=ev=>{const t=ev.target.dataset.t;if(!t)return;st.t=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));render()};
+$('zm').onclick=()=>{st.z=!st.z;render()};
+$('rnd').onclick=()=>{st.f=R([...FACES.keys()]);st.e=Math.random()<.5?FACES[st.f][2]:R([...EYES.keys()]);st.h=R([...HS.keys()]);st.sk=R([0,1,2,3,4,5]);st.hc=Math.random()<.2?T('#e04060',Math.random()*360,0,0):R(HC)[1];st.ec=R(EC);$('hcp').value=st.hc;render()};
+$('cp').onclick=()=>{const t=$('spec').textContent;const ok=()=>{$('cp').textContent='Copied!';setTimeout(()=>$('cp').textContent='Copy settings JSON',1200)};
+ if(navigator.clipboard)navigator.clipboard.writeText(t).then(ok,()=>fb(t,ok));else fb(t,ok)};
+function fb(t,ok){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');ok()}catch(e){}a.remove()}
+render();
+</script></body></html>
