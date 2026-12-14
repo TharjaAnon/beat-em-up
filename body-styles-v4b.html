@@ -161,6 +161,15 @@ html,body{overflow:hidden!important;background:#0b0812!important}
 .bp-slider output{text-align:right;color:#ffe7bd;font-variant-numeric:tabular-nums}
 .bp-toast{position:fixed;left:50%;bottom:18px;z-index:100010;transform:translate(-50%,16px);opacity:0;pointer-events:none;padding:11px 16px;border:1px solid #9d6992;border-radius:12px;color:#fff;background:#251b2bea;font-size:13px;transition:.2s}
 .bp-toast.show{opacity:1;transform:translate(-50%,0)}
+.bp-dress{margin:0 0 12px}
+.bp-dress h4{margin:10px 0 6px;color:#d8c9dc;font-size:10px;letter-spacing:.06em;text-transform:uppercase}
+.bp-dress-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bp-dress label{display:grid;gap:3px;font-size:10px;color:#d8c9dc}
+.bp-dress select{width:100%;min-height:38px;background:#2a1c30;color:#ffeaf5;border:1px solid #684260;border-radius:9px;font:700 12px system-ui,sans-serif;padding:0 8px}
+.bp-colors{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.bp-colors input[type=color]{width:100%;height:34px;border:1px solid #684260;border-radius:8px;background:none;padding:0}
+.bp-paste textarea{width:100%;min-height:230px;box-sizing:border-box;background:#120d17;color:#f4e6f4;border:1px solid #684260;border-radius:12px;padding:10px;font:11px/1.4 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+.bp-paste .bp-actions{margin-top:8px}
 .bp-compare-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .bp-compare-grid .bp-stage canvas{height:min(50dvh,440px);min-height:260px}
 .bp-compare-name{text-align:center;font-weight:800;padding:10px 6px 0}
@@ -239,9 +248,11 @@ html,body{touch-action:pan-y!important}
       <button id="randomizeBody" class="bp-btn" type="button">Randomize</button>
       <button id="favoriteBody" class="bp-btn star" type="button">Favorite</button>
       <button id="compareBody" class="bp-btn" type="button">Compare</button>
+      <button id="pasteBody" class="bp-btn" type="button">Paste JSON</button>
       <button id="copyBody" class="bp-btn primary" type="button">Copy body JSON</button>
      </div>
      <div class="bp-motion">Motion preview: pick a loop to watch the jiggle springs and ragdoll on this body.<div id="motionChips" class="bp-chips"></div></div>
+     <div id="dressPanel" class="bp-group bp-dress"></div>
      <div id="bodySliders" class="bp-controls"></div>
     </div>
    </div>
@@ -255,6 +266,19 @@ html,body{touch-action:pan-y!important}
     <div><div class="bp-stage"><canvas id="compareCanvasB" width="380" height="480"></canvas></div><div id="compareNameB" class="bp-compare-name"></div><div id="compareDescB" class="bp-compare-desc"></div></div>
    </div>
    <div class="bp-actions"><button id="copyCompareA" class="bp-btn" type="button">Copy left JSON</button><button id="copyCompareB" class="bp-btn" type="button">Copy right JSON</button></div>
+  </div>
+ </section>
+ <section id="pasteModal" class="bp-modal" hidden aria-modal="true" role="dialog" aria-label="Paste JSON">
+  <div class="bp-panel bp-paste">
+   <header class="bp-panel-head"><div><span class="bp-eyebrow">Import</span><h2>Paste JSON</h2><p>Paste a body JSON (from Copy body JSON or your game: D, B, Y, pal, jiggle, or loose parameter names) or a Gacha face JSON.</p></div><button id="closePaste" class="bp-close" type="button" aria-label="Close">&times;</button></header>
+   <textarea id="pasteText" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder='{ "D": {...}, "B": {...}, "Y": {...}, "pal": {...}, "jiggle": {...} }'></textarea>
+   <div id="pasteStatus" class="bp-motion">Nothing pasted yet.</div>
+   <div class="bp-actions">
+    <button id="pasteClip" class="bp-btn" type="button">Paste from clipboard</button>
+    <button id="pasteClear" class="bp-btn" type="button">Clear</button>
+    <button id="pasteApply" class="bp-btn primary" type="button">Apply to this body</button>
+    <button id="pasteNew" class="bp-btn" type="button">Add as new body</button>
+   </div>
   </div>
  </section>
  <div id="bodyToast" class="bp-toast" role="status" aria-live="polite"></div>
@@ -4289,7 +4313,7 @@ function lookFor(style) {
 function outfitFor(style, look) {
   let T_ = null;
   try { T_ = GachaFace.hairTones(look.colors.hair); } catch (_) {}
-  return { ...style.pal, skin: (importedFace ? look.colors.skin : style.pal.skin) || look.colors.skin || '#f2c6ae', hair: T_ ? T_.base : AKP.hair, hair2: T_ ? T_.hi : AKP.hair2, eye: look.colors.eye || AKP.eye };
+  return { cape: style.pal.bottom, ...style.pal, skin: (importedFace ? look.colors.skin : style.pal.skin) || look.colors.skin || '#f2c6ae', hair: T_ ? T_.base : AKP.hair, hair2: T_ ? T_.hi : AKP.hair2, eye: look.colors.eye || AKP.eye };
 }
 function getPreviewChar(style, channel) {
   const key = channel || style.name;
@@ -4297,8 +4321,9 @@ function getPreviewChar(style, channel) {
   if (!c) { c = makePreviewChar(style); previewChars.set(key, c); }
   c.st = style;
   const look = lookFor(style);
-  if (c.look !== look || c.outfitSrc !== style.pal) {
-    c.look = look; c.outfitSrc = style.pal; c.outfit = outfitFor(style, look); warmLook(c);
+  const palSig = JSON.stringify(style.pal);
+  if (c.look !== look || c.outfitSrc !== style.pal || c.palSig !== palSig) {
+    c.palSig = palSig; c.look = look; c.outfitSrc = style.pal; c.outfit = outfitFor(style, look); warmLook(c);
   }
   return c;
 }
@@ -4556,7 +4581,7 @@ function openBody(style) {
   bodyEl('previewKicker').textContent=style.name+' · shared game rig';
   bodyEl('previewName').textContent=style.label;
   bodyEl('previewDesc').textContent=style.desc;
-  buildSliders(style); syncFavoriteButton();
+  buildSliders(style); buildDressPanel(style); syncFavoriteButton();
   previewModal.hidden=false;
 }
 function closeBody() { previewModal.hidden=true; }
@@ -4568,6 +4593,160 @@ function openCompare(left,right) {
   }
   compareModal.hidden=false;
 }
+
+/* ================= Dress up ================= */
+const GARMENTS = {
+  top:     [['tank','Tank'],['crop','Crop top'],['corset','Corset'],['swim','Swimsuit'],['leather','Leather'],['jacket','Jacket'],['overall','Overalls'],['armor','Armor']],
+  bottom:  [['none','None'],['shorts','Shorts'],['skirt','Skirt'],['pants','Pants'],['sarong','Sarong'],['slit','Slit skirt'],['long','Long skirt']],
+  legwear: [['none','Bare legs'],['thigh','Thigh-highs'],['tights','Tights']],
+  sleeve:  [['none','No sleeves'],['long','Long'],['puff','Puff'],['bell','Bell']],
+  glove:   [['none','None'],['fingerless','Fingerless'],['long','Opera gloves']]
+};
+const SHOES = { flats:['Flats / sneakers', 6.5, .12], boots:['Boots', 6.5, .82], heels:['High heels', 11, .1] };
+const shoesOf = st => st.D.foot > 8.5 ? 'heels' : (st.Y.bootH >= .45 ? 'boots' : 'flats');
+const DRESS_OUTFITS = [
+  ['Swimsuit pin-up',   { top:'swim', bottom:'none', legwear:'none', sleeve:'none', glove:'none' }, 'heels', { top:'#f2d9a6', bottom:'#e8c88a', trim:'#e8a24a', sock:'#f2d9a6', glove:'#f2d9a6', boots:'#e8a24a' }],
+  ['Witch robes',       { top:'corset', bottom:'slit', legwear:'none', sleeve:'bell', glove:'long' }, 'heels', { top:'#f4f1fa', bottom:'#232c6e', trim:'#d9b65f', sock:'#232c6e', glove:'#232c6e', boots:'#232c6e' }],
+  ['Maid',              { top:'corset', bottom:'skirt', legwear:'thigh', sleeve:'puff', glove:'none' }, 'flats', { top:'#fbf6f0', bottom:'#2a2430', trim:'#d9556d', sock:'#fbf6f0', glove:'#fbf6f0', boots:'#2a2430' }],
+  ['Cheerleader',       { top:'crop', bottom:'skirt', legwear:'thigh', sleeve:'none', glove:'none' }, 'flats', { top:'#f4f4fa', bottom:'#d63a52', trim:'#d63a52', sock:'#f4f4fa', glove:'#d63a52', boots:'#f4f4fa' }],
+  ['Battle armor',      { top:'armor', bottom:'skirt', legwear:'thigh', sleeve:'none', glove:'long' }, 'boots', { top:'#c9cfe0', bottom:'#2c3a6e', trim:'#e6c274', sock:'#1d2646', glove:'#3a4468', boots:'#3a4468' }],
+  ['Evening gown',      { top:'corset', bottom:'long', legwear:'none', sleeve:'none', glove:'long' }, 'heels', { top:'#a82f5e', bottom:'#7a1f46', trim:'#f1c56f', sock:'#7a1f46', glove:'#7a1f46', boots:'#f1c56f' }],
+  ['Office lady',       { top:'jacket', bottom:'skirt', legwear:'tights', sleeve:'long', glove:'none' }, 'heels', { top:'#3a3a48', bottom:'#2a2a36', trim:'#e8a24a', sock:'#2a2230', glove:'#f4f4fa', boots:'#1d1d26' }],
+  ['Street casual',     { top:'tank', bottom:'shorts', legwear:'thigh', sleeve:'none', glove:'none' }, 'flats', { top:'#f6f4fa', bottom:'#3a6aa8', trim:'#e8404c', sock:'#f6f4fa', glove:'#e8404c', boots:'#f6f4fa' }],
+  ['Leather rogue',     { top:'leather', bottom:'shorts', legwear:'tights', sleeve:'none', glove:'fingerless' }, 'boots', { top:'#2a2630', bottom:'#2a2630', trim:'#9a5ad0', sock:'#2a2230', glove:'#2a2630', boots:'#1d1a24' }],
+  ['Dancer',            { top:'crop', bottom:'sarong', legwear:'none', sleeve:'bell', glove:'none' }, 'heels', { top:'#1f8a8a', bottom:'#e9c46a', trim:'#f4e3a0', sock:'#1f8a8a', glove:'#1f8a8a', boots:'#e9c46a' }],
+  ['Gym wear',          { top:'crop', bottom:'shorts', legwear:'none', sleeve:'none', glove:'fingerless' }, 'flats', { top:'#f06292', bottom:'#37474f', trim:'#f8bbd0', sock:'#37474f', glove:'#37474f', boots:'#f6f4fa' }],
+  ['Slit-dress fighter',{ top:'corset', bottom:'slit', legwear:'thigh', sleeve:'none', glove:'long' }, 'heels', { top:'#b8284a', bottom:'#2a2230', trim:'#e8d29a', sock:'#2a2230', glove:'#2a2230', boots:'#2a2230' }],
+  ['Overalls',          { top:'overall', bottom:'pants', legwear:'none', sleeve:'none', glove:'none' }, 'flats', { top:'#f4efe6', bottom:'#3a6aa8', trim:'#e8a24a', sock:'#3a6aa8', glove:'#f4efe6', boots:'#7a4a2a' }]
+];
+const PALETTES = [
+  ['Ivory & gold',   { top:'#f4efe6', bottom:'#e8dcc4', trim:'#d6b25e' }],
+  ['Midnight blue',  { top:'#2d3d8a', bottom:'#1d2650', trim:'#e6c274' }],
+  ['Crimson noir',   { top:'#b8284a', bottom:'#2a2230', trim:'#e8d29a' }],
+  ['Rose pink',      { top:'#f06292', bottom:'#c2185b', trim:'#f8bbd0' }],
+  ['Mint & white',   { top:'#f4faf6', bottom:'#4fb99f', trim:'#2e7d6b' }],
+  ['Lavender',       { top:'#d8c8f0', bottom:'#7a5ad0', trim:'#f4e6ff' }],
+  ['Emerald & gold', { top:'#1f6a52', bottom:'#12402f', trim:'#e6c274' }],
+  ['Black & silver', { top:'#2a2630', bottom:'#1d1a24', trim:'#c9cfe0' }]
+];
+const COLOR_KEYS = [['top','Top'],['bottom','Bottom'],['trim','Trim'],['accent','Accent'],['belt','Belt'],['boots','Shoes'],['sock','Stockings'],['glove','Gloves'],['skin','Skin']];
+function hex7(v) { v = String(v || ''); if (/^#[0-9a-f]{6}/i.test(v)) return v.slice(0, 7); if (/^#[0-9a-f]{3}$/i.test(v)) return '#' + v[1] + v[1] + v[2] + v[2] + v[3] + v[3]; return '#808080'; }
+function setPalette(st, c) { Object.assign(st.pal, c); if (c.top) st.pal.under = c.top; if (c.trim) { st.pal.accent = c.trim; st.pal.belt = c.trim; } if (c.bottom) { st.pal.sock = st.pal.sock || c.bottom; if (!('boots' in c)) st.pal.boots = c.bottom; } }
+function setShoes(st, id) { const sh = SHOES[id]; if (!sh) return; st.D.foot = sh[1]; st.Y.bootH = sh[2]; }
+function applyOutfit(st, o) { Object.assign(st.Y, o[1]); setShoes(st, o[2]); Object.assign(st.pal, o[3]); st.pal.under = o[3].top; st.pal.accent = o[3].trim; st.pal.belt = o[3].trim; st.pal.sole = o[3].trim; st.pal.cape = o[3].bottom; }
+function dressRefresh(st) { buildSliders(st); }
+function buildDressPanel(st) {
+  const root = bodyEl('dressPanel'); root.replaceChildren();
+  const h = document.createElement('h3'); h.textContent = 'Dress up'; root.appendChild(h);
+  const chipRow = (title, items, onPick) => {
+    const t = document.createElement('h4'); t.textContent = title; root.appendChild(t);
+    const row = document.createElement('div'); row.className = 'bp-chips';
+    items.forEach((it, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'bp-chip'; b.textContent = it[0]; b.addEventListener('click', () => onPick(it, i)); row.appendChild(b); });
+    root.appendChild(row);
+  };
+  chipRow('Outfit ideas', DRESS_OUTFITS, it => { applyOutfit(st, it); buildDressPanel(st); dressRefresh(st); pickerToast(it[0] + ' on ' + st.label); });
+  const t2 = document.createElement('h4'); t2.textContent = 'Pieces'; root.appendChild(t2);
+  const grid = document.createElement('div'); grid.className = 'bp-dress-grid';
+  const mkSel = (label, opts, cur, onChange) => {
+    const l = document.createElement('label'); l.textContent = label; const sel = document.createElement('select');
+    for (const [v, name] of opts) { const o = document.createElement('option'); o.value = v; o.textContent = name; if (v === cur) o.selected = true; sel.appendChild(o); }
+    sel.addEventListener('change', () => onChange(sel.value)); l.appendChild(sel); grid.appendChild(l);
+  };
+  for (const [key, label] of [['top','Top'],['bottom','Bottom'],['legwear','Legwear'],['sleeve','Sleeves'],['glove','Gloves']])
+    mkSel(label, GARMENTS[key], st.Y[key], v => { st.Y[key] = v; if (key === 'bottom' && !st.pal.cape) st.pal.cape = st.pal.bottom; });
+  mkSel('Shoes', Object.entries(SHOES).map(([id, a]) => [id, a[0]]), shoesOf(st), v => { setShoes(st, v); dressRefresh(st); });
+  root.appendChild(grid);
+  const t3 = document.createElement('h4'); t3.textContent = 'Colors'; root.appendChild(t3);
+  const cg = document.createElement('div'); cg.className = 'bp-colors';
+  for (const [key, label] of COLOR_KEYS) {
+    const l = document.createElement('label'); l.textContent = label; const inp = document.createElement('input'); inp.type = 'color'; inp.value = hex7(st.pal[key]);
+    inp.addEventListener('input', () => { st.pal[key] = inp.value; if (key === 'top') st.pal.under = inp.value; });
+    l.appendChild(inp); cg.appendChild(l);
+  }
+  root.appendChild(cg);
+  chipRow('Color palettes', PALETTES, it => { setPalette(st, it[1]); buildDressPanel(st); });
+}
+
+/* ================= Paste JSON ================= */
+const pasteModal = document.getElementById('pasteModal');
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const COLOR_RE = /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%\/]+\)|hsla?\([\d\s.,%deg\/]+\)|[a-z]{3,20})$/i;
+function parsePastedJSON(text) {
+  text = String(text || '').trim(); if (!text) throw new Error('Nothing to paste yet.');
+  let obj;
+  try { obj = JSON.parse(text); }
+  catch (_) { const a = text.indexOf('{'), b = text.lastIndexOf('}'); if (a < 0 || b <= a) throw new Error('That is not valid JSON.'); try { obj = JSON.parse(text.slice(a, b + 1)); } catch (_2) { throw new Error('That is not valid JSON (check commas and quotes).'); } }
+  if (Array.isArray(obj)) obj = obj[0];
+  if (obj && typeof obj === 'object' && obj.body && typeof obj.body === 'object') obj = obj.body;
+  if (!obj || typeof obj !== 'object') throw new Error('Expected a JSON object.');
+  return obj;
+}
+function faceSpecOf(o) { const sp = o.look || o.settings || o.faceSettings || o; return sp && sp.face && sp.eyes && sp.hair && sp.colors ? sp : null; }
+function applyBodyJSON(st, obj) {
+  const parts = ['D', 'B', 'Y', 'pal'], out = { D: {}, B: {}, Y: {}, pal: {}, jiggle: null };
+  const hasParts = parts.concat('jiggle').some(k => obj[k] && typeof obj[k] === 'object');
+  if (hasParts) { for (const p of parts) if (obj[p] && typeof obj[p] === 'object') Object.assign(out[p], obj[p]); if (obj.jiggle && typeof obj.jiggle === 'object') out.jiggle = obj.jiggle; }
+  for (const [k, v] of Object.entries(obj)) {   // loose top-level parameters (also alongside D/B/Y/pal): route each name to the part that owns it
+    if (UNSAFE_KEYS.has(k) || (v && typeof v === 'object' && !(k === 'bust' || k === 'butt' || k === 'thighs'))) continue;
+    if (k in st.D) out.D[k] = v; else if (k in st.B) out.B[k] = v; else if (k in st.Y) out.Y[k] = v; else if (k in st.pal) out.pal[k] = v;
+    else if (k === 'massScale' || k === 'bust' || k === 'butt' || k === 'thighs') (out.jiggle = out.jiggle || {})[k] = v;
+  }
+  let applied = 0; const skipped = [];
+  const put = (part, key, val) => {
+    if (UNSAFE_KEYS.has(key)) return; const tgt = st[part], cur = tgt[key];
+    if (typeof val === 'number') { if (!Number.isFinite(val) || (cur !== undefined && typeof cur !== 'number')) { skipped.push(key); return; } tgt[key] = val; applied++; }
+    else if (typeof val === 'string') {
+      if (cur !== undefined && typeof cur !== 'string') { skipped.push(key); return; }
+      if (part === 'pal' && !COLOR_RE.test(val)) { skipped.push(key); return; }
+      if (part === 'Y' && GARMENTS[key] && !GARMENTS[key].some(g => g[0] === val)) { skipped.push(key); return; }
+      if (val.length > 40) { skipped.push(key); return; } tgt[key] = val; applied++;
+    } else if (typeof val === 'boolean') { tgt[key] = val; applied++; } else skipped.push(key);
+  };
+  for (const p of parts) for (const [k, v] of Object.entries(out[p])) put(p, k, v);
+  const j = out.jiggle;
+  if (j) {
+    if (typeof j.massScale === 'number' && Number.isFinite(j.massScale)) { st.jiggle.massScale = j.massScale; applied++; }
+    for (const g of ['bust', 'butt', 'thighs']) if (j[g] && typeof j[g] === 'object') for (const k of ['stiffness', 'damping', 'amplitude'])
+      if (typeof j[g][k] === 'number' && Number.isFinite(j[g][k])) { st.jiggle[g][k] = j[g][k]; applied++; } else if (k in j[g]) skipped.push(g + '.' + k);
+  }
+  for (const k of ['label', 'title', 'desc']) if (typeof obj[k] === 'string' && obj[k].length < 200) st[k] = obj[k];
+  if (typeof obj.name === 'string' && obj.name.length < 60 && !('label' in obj)) st.label = st.title = obj.name;
+  return { applied, skipped };
+}
+function refreshHeader(st) { bodyEl('previewKicker').textContent = st.name + ' · shared game rig'; bodyEl('previewName').textContent = st.label; bodyEl('previewDesc').textContent = st.desc; }
+function addBodyFromJSON(obj) {
+  const st = JSON.parse(JSON.stringify(selectedBody)), idx = PICKER_STYLES.length;
+  st.name = 'Body ' + String(idx + 1).padStart(2, '0'); st.label = st.title = 'Pasted body ' + (idx + 1); st.desc = 'Imported from pasted JSON.';
+  const r = applyBodyJSON(st, obj);
+  PICKER_STYLES.push(st); pickerById.set('body-' + idx, st); ORIGINALS.push(JSON.parse(JSON.stringify(st)));
+  renderBodyGrid(); openBody(st); return r;
+}
+function pasteStatus(msg, bad) { const el = bodyEl('pasteStatus'); el.textContent = msg; el.style.color = bad ? '#ffb4b4' : ''; }
+function summarize(r) { return r.applied + ' value' + (r.applied === 1 ? '' : 's') + ' applied' + (r.skipped.length ? '; skipped ' + r.skipped.slice(0, 6).join(', ') + (r.skipped.length > 6 ? '…' : '') : ''); }
+function doPaste(mode) {
+  try {
+    const obj = parsePastedJSON(bodyEl('pasteText').value), face = faceSpecOf(obj);
+    if (face) {
+      importedFace = face; previewChars.clear(); heroChar = getPreviewChar(selectedBody, 'heroCanvas'); warmLook(heroChar);
+      pasteStatus('Face JSON loaded for all previews.'); pickerToast('Face JSON loaded'); return;
+    }
+    const r = mode === 'new' ? addBodyFromJSON(obj) : applyBodyJSON(selectedBody, obj);
+    if (!r.applied) throw new Error('No usable body parameters found' + (r.skipped.length ? ' (skipped: ' + r.skipped.slice(0, 5).join(', ') + ')' : '') + '.');
+    if (mode !== 'new') { refreshHeader(selectedBody); buildSliders(selectedBody); buildDressPanel(selectedBody); renderBodyGrid(); }
+    pasteStatus(summarize(r)); pickerToast((mode === 'new' ? 'Added new body: ' : 'Applied to ' + selectedBody.label + ': ') + summarize(r)); pasteModal.hidden = true;
+  } catch (e) { pasteStatus(e.message, true); }
+}
+bodyEl('pasteBody').addEventListener('click', () => { bodyEl('pasteText').value = ''; pasteStatus('Paste a body JSON, then choose Apply or Add as new body.'); pasteModal.hidden = false; setTimeout(() => bodyEl('pasteText').focus(), 50); });
+bodyEl('closePaste').addEventListener('click', () => { pasteModal.hidden = true; });
+pasteModal.addEventListener('click', e => { if (e.target === pasteModal) pasteModal.hidden = true; });
+bodyEl('pasteClear').addEventListener('click', () => { bodyEl('pasteText').value = ''; pasteStatus('Cleared.'); });
+bodyEl('pasteClip').addEventListener('click', async () => {
+  try { bodyEl('pasteText').value = await navigator.clipboard.readText(); pasteStatus('Pasted from clipboard. Choose Apply or Add as new body.'); }
+  catch (_) { pasteStatus('The browser blocked clipboard access: long-press inside the box and choose Paste.', true); }
+});
+bodyEl('pasteApply').addEventListener('click', () => doPaste('apply'));
+bodyEl('pasteNew').addEventListener('click', () => doPaste('new'));
+
 async function copyStyle(style) {
   const json=JSON.stringify(style,null,2);
   try { await navigator.clipboard.writeText(json); pickerToast('Copied '+style.label+' JSON'); }
@@ -4623,7 +4802,7 @@ bodyEl('faceFile').addEventListener('change',async event=>{
   } catch(error) { pickerToast('Could not load face JSON: '+error.message); }
   event.target.value='';
 });
-window.addEventListener('keydown',event=>{if(event.key==='Escape'){closeBody();compareModal.hidden=true;comparePicking=false;bodyEl('compareHint').classList.remove('show');}});
+window.addEventListener('keydown',event=>{if(event.key==='Escape'){pasteModal.hidden=true;closeBody();compareModal.hidden=true;comparePicking=false;bodyEl('compareHint').classList.remove('show');}});
 function uiFrame(now) {
   const time=now/1000, dt=Math.min((now-(uiFrame.last||now))/1000,.06); uiFrame.last=now;
   if(now-(uiFrame.thumbLast||0)>65) {
