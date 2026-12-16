@@ -10,7 +10,7 @@
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#0b0710">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Beat 'Em Up 2.0j · Fitting Room</title>
+<title>Beat 'Em Up 2.0k · Fitting Room</title>
 <style>
   html,body{margin:0;padding:0;width:100%;height:100%;background:#0b0710;overflow:hidden;position:fixed;inset:0;touch-action:none;
     -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
@@ -144,7 +144,7 @@
   #fitting :focus-visible{outline:2px solid #ffc7b2;outline-offset:2px}
   #fitting button:disabled{opacity:.55;cursor:default}
   #fitting .mirror button,#fitting .mirror select{background:#161322cb;font-size:12px}
-  .fitting-controls{padding:22px 26px;display:grid;gap:11px;min-width:0}
+  .fitting-controls{padding:22px 26px;display:grid;gap:8px;min-width:0}
   .room-head h2{margin:0;font:32px/1.2 Georgia,serif}
   .atelier-mark,.mixHead{font-size:10px;letter-spacing:.17em;font-weight:800;color:#d6a882}
   .mixHead{text-transform:uppercase;padding-top:4px;border-top:1px solid #45374e}
@@ -157,7 +157,7 @@
   #fitting input{accent-color:#f5bb7c}
   .choice input,.option input{width:19px;height:19px;cursor:pointer;justify-self:end;margin:0 4px}
   .option{display:flex;align-items:center;gap:7px;font-size:13px}
-  .room-slider{grid-template-columns:64px 1fr 46px}.room-slider input{min-width:0;width:100%}.room-slider output{text-align:right}
+  .room-slider{grid-template-columns:96px 1fr 42px}.room-slider input{min-width:0;width:100%}.room-slider output{text-align:right}
   #roomInfo{color:#c6bdd7;margin:0;font-size:12px;min-height:32px}
   #fitting #roomSave{background:linear-gradient(110deg,#ffd4ac,#f39baf);color:#291833;border-color:transparent}
   .room-actions button:first-child{flex:1}
@@ -217,7 +217,7 @@
    </div>
   </div>
   <section class="fitting-controls">
-   <div class="room-head"><div><div class="atelier-mark">ATELIER &nbsp; / &nbsp; 2.0j</div><h2 id="roomTitle">Fitting room</h2></div><button type="button" id="roomClose" aria-label="Cancel and close">×</button></div>
+   <div class="room-head"><div><div class="atelier-mark">ATELIER &nbsp; / &nbsp; 2.0k</div><h2 id="roomTitle">Fitting room</h2></div><button type="button" id="roomClose" aria-label="Cancel and close">×</button></div>
    <div class="room-tabs"><button id="dressPlayer" type="button">Player</button><button id="dressRival" type="button">Opponent</button></div>
    <label class="matching">Matching set<select id="roomSet"></select></label>
    <div class="mixHead"><span>Mix individually</span><span>Lock</span></div>
@@ -230,7 +230,10 @@
    <div class="room-actions"><button type="button" id="rollRoom">⚄ &nbsp; Shuffle unlocked</button><button type="button" id="clearRoom">Reset side</button></div>
    <label class="option"><input type="checkbox" id="autoRival"> Shuffle opponent at each new match</label>
    <label class="option"><input type="checkbox" id="showTrims"> Show headpieces on both fighters</label>
-   <label class="room-slider">Jiggle<input type="range" min="0" max="2" step=".05" id="roomJiggle"><output id="roomAmount"></output></label>
+   <label class="option"><input type="checkbox" id="spriteFaces"> Simple sprite faces</label>
+   <label class="room-slider">Upper jiggle<input type="range" min="0" max="2" step=".05" id="roomJiggle"><output id="roomAmount"></output></label>
+   <label class="room-slider">Leg sway<input type="range" min="0" max="1" step=".05" id="roomSway"><output id="swayAmount"></output></label>
+   <label class="room-slider" title="Overall hip and upper thigh proportions relative to the selected build">Hip &amp; thigh fit<input type="range" min="80" max="105" step="1" id="roomFit"><output id="fitAmount"></output></label>
    <p id="roomInfo" aria-live="polite"></p>
    <div class="room-actions"><button type="button" id="roomSave">Apply looks</button><button type="button" id="roomCancel">Cancel</button></div>
   </section>
@@ -1436,6 +1439,118 @@ function ornament(g,n,accent,metal){
  }
  g.restore()
 }
+// Small, flat cel features sized for the in-game head. Eye coordinates run
+// from the tear duct to the temple. The same paths are used at every zoom.
+function spriteFeatures(g,spec,Fc,sk,T,S,E,mood){
+ const F=spec.face,ref=spec.spriteRef||0;
+ const hit=mood==='hit',guard=mood==='guard',attack=mood==='attack';
+ const dizzy=mood==='stunned',ko=mood==='ko',flirt=mood==='flirt';
+ const force=attack||guard, blink=mood==='blink';
+ const lash=mix('#201725',T.line,.31),line=mix(sk.line,'#401c2b',.54);
+ const y=26+(E.y||0)*6+(S.dy||0),chin=Fc.chin;
+ const gaze=E.gaze??3;
+ for(const side of [-1,1]){
+   const near=side<0;
+   const center=(near?-17:56)+(E.spacing||0)*side;
+   const shut=ko||blink||(flirt&&near)||(hit&&(F.reaction!=='brace'||!near));
+   const squeeze=hit?.27:guard?.7:attack?.86:dizzy?1.12:1;
+   const roundness=35/(S.l1[1]-S.u1[1]);
+   const opening=(.7+.45*Math.min(1.62,roundness))*((E.h||1)-.32*(E.lid||0))*squeeze;
+   const slope=force?-4:hit?3:0;
+   const i=[-24,S.I[1]*.52-slope*.55],o=[25,S.O[1]*.67+slope];
+   const a=[S.u1[0],S.u1[1]*opening-slope*.5];
+   const b=[S.u2[0],S.u2[1]*opening+slope*.8];
+   const c=[S.l1[0],S.l1[1]*.87*opening],d=[S.l2[0],S.l2[1]*.87*opening];
+   const thick=(E.lash||1)*6.45;
+   g.save();g.translate(center,y);g.scale(side*(near?1.03:.78)*(E.w||1),1);g.rotate(-(E.tilt||0));
+   if(F.flush!==0){
+     g.save();g.globalAlpha=Math.min(.47,(F.flush??.7)*(flirt||hit?.4:.19));
+     ell(g,12,20,15,4.1,'#f18e90',-.08);g.restore();
+   }
+   if(shut){
+     const v=hit||flirt?-8:9;
+     ink(g,[[-22,2],[-11,v],[11,v],[29,hit?5:-1]],.45,5.6,.1,lash);
+     ink(g,[[14,v*.61],[20,v*.5],[24,v*.42],[26,v*.6-4]],2.5,2,.1,lash);
+   }else{
+     const window=P(`M${pt(i)} C${pt(a)} ${pt(b)} ${pt(o)} C${pt(c)} ${pt(d)} ${pt(i)}Z`);
+     fillP(g,window,'#fffaf6');
+     clipped(g,window,()=>{
+       const eye=ref===6&&near?'#915684':E.color||'#776477';
+       const iris=mix(eye,'#543a50',.16),dark=mix(iris,lash,.63);
+       const dx=side*(dizzy?0:gaze*1.35),dy=(dizzy?2:-.8)+(guard?-1:0);
+       const rx=Math.min(17,S.ir[0]*1.14*(E.ir||1)),ry=S.ir[1]*1.12*(E.ir||1);
+       ell(g,dx,dy,rx,ry,dark);
+       ell(g,dx,dy+1,rx-1.65,ry-1.4,iris);
+       ell(g,dx,dy+ry*.58,rx*.7,ry*.31,mix(iris,'#ffe8d4',.41));
+       ell(g,dx,dy-ry*.16,rx*.4,ry*.67,dark);
+       fillP(g,`M-32,-36 H34 V${o[1]+6} Q0,-10 -32,${i[1]+8} Z`,'rgba(39,24,46,.21)');
+       ell(g,dx-side*rx*.43,dy-ry*.23,3.45,3.2,'#fffdf9');
+     });
+     // The main lash carries the silhouette at battle scale.
+     ink(g,[i,a,b,o],.68,thick,thick*.95,lash);
+     const root=bz(i,a,b,o,.76);
+     ink(g,[root,[23,o[1]-1.1],[28,o[1]-.4],[32,o[1]-5]],thick*.81,thick*.95,.03,lash);
+     ink(g,[[19,o[1]-1],[23,o[1]-2],[24,o[1]-4],[25,o[1]-7]],2.8,2,.1,lash);
+     ink(g,[o,bz(o,c,d,i,.09),bz(o,c,d,i,.19),bz(o,c,d,i,.32)],2.8,1.35,0,mix(line,lash,.4));
+   }
+   const slant=(force?7:hit||dizzy?-6:flirt&&near?-3:0)+(F.browAngle||0)*8;
+   const browY=-26+(force?5:hit?-1:0)+(F.browY||0);
+   const high=['sharp','arch','smug'].includes(F.brows)?9:5;
+   ink(g,[[-19,browY+slant],[-6,browY-2],[6,browY-high-slant*.5],[22,browY-2-slant]],1,3.2,0,mix(T.line,sk.base,.22));
+   g.restore();
+ }
+ if(F.nose!=='none')ink(g,[[36,50],[35,51],[34,52],[36,53]],0,2.65,0,mix(sk.deep,sk.base,.25));
+ if(F.mark==='mole')ell(g,-34,46,1.6,1.6,line);
+ const mouth=guard?'flat':mouthFor(F,blink?'idle':mood);
+ const my=chin*.675+(F.mouthY||0);
+ g.save();g.translate(28,my);g.scale(Math.min(1.08,(F.mouthW||.8)*1.2),1);
+ const curve=(a,b,c,d)=>ink(g,[a,b,c,d],.4,2.45,.45,line);
+ if(['zip','flat','hush','tiny'].includes(mouth)){
+   const w=mouth==='tiny'?3.8:mouth==='flat'?10:6;
+   curve([-w,.6],[-w*.6,-.45],[w*.7,-.45],[w,.4]);
+ }else if(['pout','wavy','nervous','whimper','chevron','frown'].includes(mouth)){
+   curve([-9,2],[-5,-2],[3,-2],[8,1.5]);
+ }else if(['breath','exhale','parted','roundgasp','gasp','ah','o','softopen'].includes(mouth)){
+   const r=ko?3.4:dizzy||hit?6.8:4.2;
+   ell(g,0,1,r,r*(ko?.55:1),line);ell(g,0,2,r*.76,r*.57,'#dc8786');
+ }else if(['snap','grimace','teeth','clench','brave','grin'].includes(mouth)){
+   const teeth='M-14,1 Q-5,-4 12,-2 L10,3 Q-1,4 -12,5Z';
+   strokeP(g,teeth,line,3);fillP(g,teeth,'#fffaf2');
+ }else if(['roar','scream','shout','squareshout','laugh','fanggrin','crescent','bigsmile'].includes(mouth)){
+   if(attack)g.scale(1.15,1.65);
+   const open=attack?'M-12,2 Q-11,-5 8,-5 Q14,-4 11,8 Q6,13 -9,9Z':'M-12,-2 Q-4,1 12,-3 Q3,16 -12,-2Z';
+   strokeP(g,open,line,2.6);fillP(g,open,'#8f4758');
+   clipped(g,P(open),()=>ell(g,1,9,10,6,'#ef9992'));
+ }else if(mouth==='sly'||mouth==='smirk'||mouth==='tilt'){
+   curve([-13,-3],[-5,3],[4,2],[10,-1]);
+ }else if(mouth==='ribbonline'){
+   curve([-12,-2],[-9,0],[-5,1],[-2,1]);curve([1,1],[3,1],[7,.5],[10,-2]);
+ }else {
+   curve([-10,-1],[-6,2],[4,2],[10,-1.5]);
+ }
+ g.restore();
+}
+// Lower, curved fringes leave the eye line clear. The silhouettes stay
+// attached to the hair selection when a face is shuffled independently.
+function spriteFringe(slot){
+ const ref=slot-6;
+ const kind=[3,2,4,1,3,2,1,2,2,1,2,2,1,3,4,3,4,3,1,3,2,2,4,4,4,1,2,3,2,3,4,4,3,1,4][ref-1]||[4,1,4,3,2,4,3][slot];
+ const crown='M-102,31 C-134,-67 -79,-139 -9,-139 C70,-143 112,-83 99,21 ';
+ const ends=[
+  '',
+  'Q87,4 82,-30 Q82,-3 63,9 Q48,12 41,7 Q46,-10 41,-35 Q43,-11 33,20 Q21,13 12,2 L8,7 Q-12,9 -21,-4 Q-20,3 -16,9 Q-43,6 -50,-27 Q-48,-4 -57,20 Q-67,12 -77,-27 Q-81,15 -86,41 Q-96,27 -102,31Z',
+  'Q86,7 82,-19 L80,1 Q71,6 50,6 L45,-23 Q46,-6 40,6 Q22,11 3,7 L-2,-18 L-4,8 Q-31,10 -43,2 Q-49,-7 -49,-29 Q-52,2 -60,9 Q-68,9 -75,-1 Q-79,19 -76,44 Q-97,20 -102,31Z',
+  'Q90,-6 74,-24 Q73,-6 62,11 Q68,-9 42,-46 C47,-20 39,5 6,19 Q21,1 19,-21 Q8,3 -25,9 Q-9,-4 -11,-16 Q-30,7 -58,11 Q-68,30 -64,51 Q-80,33 -77,-8 Q-93,9 -102,31Z',
+  'Q89,11 76,-14 Q83,8 75,31 Q72,-17 39,-53 Q38,-17 -12,4 Q-2,-9 -1,-18 Q-26,5 -52,17 Q-67,34 -58,65 Q-82,43 -81,-10 Q-87,24 -102,31Z'
+ ];
+ if(!kind)return null;
+ const tips=[[],[[-50,-27],[-21,-4],[12,2],[41,-35],[82,-30]],[[-49,-29],[-4,8],[40,6],[82,-19]],[[-58,11],[-11,-16],[19,-21],[62,11]],[[-52,17],[-1,-18],[39,-53],[75,31]]][kind];
+ const root=kind===4?32:kind===3?-15:12;
+ const strokes=tips.map(([x,y],j)=>[[root,-119+j*3],[x*.7,-106],[x+(j%2?12:-10),y-31],[x,y]]);
+ const lift=([x,y])=>[x,y-9*Math.max(0,Math.min(1,(y+72)/70))];
+ return [drawnLock(crown+ends[kind],'M-104,50 L-109,-43 Q-85,-81 -59,-91 Q-84,-48 -74,33Z M96,39 Q101,-14 62,-82 Q104,-51 107,-8Z',strokes,
+  [[[-73,-45],[-65,-76],[-49,-91],[-32,-98]],[[44,-107],[68,-91],[73,-74],[79,-60]]],lift)];
+}
 const F34x=F=>F.fc-4+',56';
 function draw(ctx,spec,x,y,scale,expr='idle',facing=1,part='all'){
  W=ID;
@@ -1445,6 +1560,15 @@ function draw(ctx,spec,x,y,scale,expr='idle',facing=1,part='all'){
  const style=STYLES[Hs.style]||STYLES.classic;
  const bangK=Hs.bangs&&Hs.bangs!=='auto'?Hs.bangs:style.bang,sideK=Hs.sides&&Hs.sides!=='auto'?Hs.sides:style.side;
  const sk=skinTones(C.skin),T=hairTones(C.hair);T.shadeFill=T.shade;
+ const simple=!!spec.spriteStyle;
+ let brows;
+ if(simple){
+   T.shade=mix(C.hair,'#453346',.32);
+   T.shadeFill=T.shade;T.back=mix(T.base,T.shade,.64);
+   T.line=mix(C.hair,'#281f2c',.76);
+   T.hi=mix(T.base,'#fff3e8',.46);
+   sk.line=mix(sk.base,'#4a303d',.77);
+ }
  const S=EYE_SHAPES[E0.shape]||EYE_SHAPES.round;
  const E={w:1,h:1,tilt:0,ir:1,lash:1,lid:0,y:0,type:'open',iris:'oval',pupil:'auto',hl:'std',shadow:'',lower:0,...E0,color:C.eye};
  if(spec.battle){E.lash*=1.08;sk.line=mix(sk.line,'#2b1123',.19)}
@@ -1453,7 +1577,14 @@ function draw(ctx,spec,x,y,scale,expr='idle',facing=1,part='all'){
  if(expr==='stunned'){E.type='open';E.ir*=.78;E.pupil='round';E.hl='silk';E.gaze=0}
  if(expr==='guard'){E.type='open';E.lid=Math.min(.5,E.lid+.22)}
  const FcBase=FACES[F.shape]||FACES.round,jaw=F.jaw??1,jx=v=>30+(v-30)*jaw;
- const Fc={...FcBase,w:FcBase.w*jaw,j1:[jx(FcBase.j1[0]),FcBase.j1[1]],j2:[jx(FcBase.j2[0]),FcBase.j2[1]],n1:[jx(FcBase.n1[0]),FcBase.n1[1]],n2:[jx(FcBase.n2[0]),FcBase.n2[1]],n3:[jx(FcBase.n3[0]),FcBase.n3[1]]},face=facePath(Fc);
+ const Fc={...FcBase,w:FcBase.w*jaw,j1:[jx(FcBase.j1[0]),FcBase.j1[1]],j2:[jx(FcBase.j2[0]),FcBase.j2[1]],n1:[jx(FcBase.n1[0]),FcBase.n1[1]],n2:[jx(FcBase.n2[0]),FcBase.n2[1]],n3:[jx(FcBase.n3[0]),FcBase.n3[1]]};
+ if(simple){
+   const adjust=(p,x,y)=>[p[0]*.54+x*.46,p[1]*.54+y*.46];
+   Fc.j1=adjust(Fc.j1,83,68);Fc.j2=adjust(Fc.j2,55,96);
+   Fc.n1=adjust(Fc.n1,4,105);Fc.n2=adjust(Fc.n2,-42,79);
+   Fc.chin=Math.round(.58*Fc.chin+46);
+ }
+ const face=facePath(Fc);
  const extraMarks=expr==='stunned'||expr==='hit'&&E.reaction!=='brace'?['sweat']:[];
  const marks=[...new Set([].concat(F.mark||[],extraMarks).filter(Boolean))],accs=[].concat(F.acc||[]).filter(Boolean),dye=Hs.dye||'solid';
  const blushType=F.blush||'soft',rw=F.width??1,rh=F.length??1;
@@ -1475,19 +1606,20 @@ function draw(ctx,spec,x,y,scale,expr='idle',facing=1,part='all'){
  if(part==='back'){g.restore();return}
  if(part==='all'){const jawShadow=new Path2D();jawShadow.addPath(face,{a:rw,d:rh,e:7});g.save();g.translate(-7,0);drawBody(g,sk,jawShadow,C.accent||'#ff5fa8');g.restore()}
  g.save();g.scale(rw,rh);
- const complexion=ramp(g.createLinearGradient(-38,-70,10,123),
+ const complexion=simple?sk.base:ramp(g.createLinearGradient(-38,-70,10,123),
   [0,mix(sk.base,sk.shade,.52)],[.43,sk.base],[.75,mix(sk.base,sk.hi,.24)],[1,mix(sk.base,sk.shade,.28)]);
- strokeP(g,face,sk.line,3.6);fillP(g,face,complexion);
- const bangs=using(FRONT,BANGS[bangK]||BANGS.swoop),sides=using(SIDEW,SIDES[sideK]||SIDES.none);
+ strokeP(g,face,sk.line,simple?4.4:3.6);fillP(g,face,complexion);
+ const bangs=(simple&&spriteFringe(spec.atelier))||using(FRONT,BANGS[bangK]||BANGS.swoop),sides=using(SIDEW,SIDES[sideK]||SIDES.none);
  const cap=bangs[0]?.shine?bangs.shift():shape(bangK==='slick'?CAP_HIGH:CAP);
  const noFront=style.buzz||style.afro;
  clipped(g,face,()=>{
   /* hard cel shadow cast by hair */
   if(!noFront){
-   g.save();g.scale(1/rw,1/rh);g.translate(1,6);
+   g.save();g.scale(1/rw,1/rh);g.translate(1,simple?4:6);
    for(const it of[cap,...bangs,...sides])fillP(g,it.p,sk.shade);
    g.restore()
   }
+  if(simple)return;
   /* far-side shadow, soft highlight, rim light */
   fillP(g,`M96,-24 C82,2 78,16 80,30 C${F34x(Fc)} 72,84 ${CHIN_X+4},${Fc.chin+3} L120,${Fc.chin+12} L120,-24Z`,sk.shade);
   glow(g,-23,46,46,35,sk.hi,.28,-.15);
@@ -1498,6 +1630,10 @@ function draw(ctx,spec,x,y,scale,expr='idle',facing=1,part='all'){
   if(expr==='flirt')glow(g,10,49,73,17,'#e24859',.19);
   ink(g,[[Fc.fc-4,36],[Fc.fc-3,54],[Fc.j1[0]-6,Fc.j1[1]-6],[Fc.j2[0],Fc.j2[1]-6]],0,3.4,0,mix(sk.hi,'#cfe4ff',.5));
  });
+ if(simple){
+   spriteFeatures(g,spec,Fc,sk,T,S,E,expr);
+   g.restore();
+ }else{
  /* jaw line weight: far profile and near jaw */
  ink(g,[[Fc.fc,45],Fc.j1,Fc.j2,[CHIN_X+Fc.w,Fc.chin-4]],1.8,4,3,sk.line);
  ink(g,[[CHIN_X+Fc.w,Fc.chin-4],[CHIN_X+Fc.w*(Fc.k||.4),Fc.chin],[CHIN_X-Fc.w*(Fc.k||.4),Fc.chin],[CHIN_X-Fc.w,Fc.chin-3]],3,3,3,sk.line);
@@ -1519,7 +1655,7 @@ function draw(ctx,spec,x,y,scale,expr='idle',facing=1,part='all'){
  drawMouth(g,mouth,0,F.lip,sk,F.finish,!!spec.battle);g.restore();
  for(const s of[-1,1])onSide(g,s,50,()=>{g.beginPath();g.rect(s<0?-200:0,-200,200,400);g.clip();drawMarks(g,marks,sk,mouthY)},FRONT([s*50,0])[0],s<0?1:.74);
  const bk=F.brows&&F.brows!=='auto'?F.brows:S.brow;
- const brows=alpha=>{if(bk==='none')return;const B=BROWS[bk]||BROWS.soft,col=mix(T.shade,'#1c0a24',.45),ang=(F.browAngle||0)+({attack:1.65,guard:1.1,hit:-1.55,stunned:-1.15,flirt:.25,ko:-.48}[expr]||0);
+ brows=alpha=>{if(bk==='none')return;const B=BROWS[bk]||BROWS.soft,col=mix(T.shade,'#1c0a24',.45),ang=(F.browAngle||0)+({attack:1.65,guard:1.1,hit:-1.55,stunned:-1.15,flirt:.25,ko:-.48}[expr]||0);
   g.globalAlpha=alpha;
   for(const s of[-1,1]){const dy=(bk==='smug'&&s>0?-6:0)+(E.y||0)*8+(F.browY||0)+(expr==='flirt'&&s<0?-6:expr==='stunned'?-6:expr==='hit'?s*2:expr==='attack'?3:0);
    const q=B.slice(0,4).map((p,i)=>[s*(44+p[0]*1.1),18+p[1]*1.1+dy+ang*[4.6,2,-1,-3][i]]);
@@ -1530,6 +1666,7 @@ function draw(ctx,spec,x,y,scale,expr='idle',facing=1,part='all'){
    },eyeAt(s),eyeScale(s))}
   g.globalAlpha=1};
  brows(.95);g.restore();
+ }
  /* 3 side locks, 4 bangs */
  if(style.buzz){const p=shape('M4,-124 C-58,-124 -98,-88 -98,-32 C-98,-14 -96,-2 -90,8 C-82,-20 -74,-40 -58,-52 C-40,-82 -2,-76 28,-76 C52,-76 76,-82 84,-52 C90,-40 90,-22 90,6 C94,-2 95,-14 95,-34 C94,-88 60,-124 4,-124Z');
   paint(g,[p],mix(T.base,sk.base,.2),T);g.globalAlpha=.5;for(let i=-7;i<=7;i++)ink(g,[[i*10,-80-(i%2)*5],[i*10.5,-90],[i*10,-98],[i*9,-106]].map(FRONT),0,1.4,0,T.line);g.globalAlpha=1}
@@ -1545,7 +1682,7 @@ function draw(ctx,spec,x,y,scale,expr='idle',facing=1,part='all'){
   if(dye==='streak')using(FRONT,()=>{const s=lock([-30,-120],[-64,-100],[-60,-50],[-52,-8],8,0,.05);clipped(g,union,()=>paint(g,[s,lock([-24,-118],[-44,-100],[-36,-60],[-28,-24],4,0,.05)],mix(T.hi,'#ff5fa8',.45),{...T,shadeFill:'rgba(90,20,90,.3)'},{outline:2,strands:false}))})
  }
  /* brows show faintly through the fringe, as in anime key art */
- if(!noFront){g.save();g.scale(rw,rh);brows(.18);g.restore()}
+ if(!simple&&!noFront){g.save();g.scale(rw,rh);brows(.18);g.restore()}
  if(style.crown&&!noFront)paint(g,using(FRONT,style.crown),fill,T,{outline:4.6,strands:false});
  if(style.front){g.save();if(style.frontShift)g.translate(...style.frontShift);paint(g,using(FRONT,style.front),fill,T,{rim:true});g.restore()}
  if(style.top)paint(g,using(CROWN,style.top),fill,T,{rim:true});
@@ -1665,7 +1802,7 @@ const W = 960, H = 540;                       // design resolution of the backgr
 const GROUND_Y = 452;                         // strictly 2D: everyone stands on this one ground line
 const WORLD_W = 2400;                         // scrolling street length
 /* live tuning (debug panel: ` key, or triple-tap an empty part of the screen) */
-const TUNE_DEF = { gravity: 1, stiffness: 1, damping: 1, bounce: 1, launch: 1, jiggle: 1, friction: 1, arena: 1100, stun: 1, labels: 1, playerBuild: 1, opponentBuild: 1, playerLook: 0, opponentLook: 0,
+const TUNE_DEF = { gravity: 1, stiffness: 1, damping: 1, bounce: 1, launch: 1, jiggle: 1, legSway:.4, lowerFit:.90, detailedFaces:0, friction: 1, arena: 1100, stun: 1, labels: 1, playerBuild: 1, opponentBuild: 1, playerLook: 0, opponentLook: 0,
   playerOutfit:0,opponentOutfit:0,playerHair:0,opponentHair:0,playerLocks:0,opponentLocks:0,shuffleRival:1,hideTrims:0 };
 const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
 const TUNE = Object.assign({}, TUNE_DEF);
@@ -1674,6 +1811,9 @@ try {
   const prefs=sv || JSON.parse(store.get('beu.atelier') || store.get('beu.tune2') || '{}');
   for(const k in TUNE_DEF) if ((sv || !/Build|Look/.test(k)) && Number.isFinite(prefs[k])) TUNE[k]=prefs[k];
   if(!sv && !TUNE.jiggle)TUNE.jiggle=1;
+  if(prefs.legSway==null && !TUNE.jiggle)TUNE.legSway=0;
+  TUNE.legSway=Math.max(0,Math.min(1,TUNE.legSway));
+  TUNE.lowerFit=Math.max(.8,Math.min(1.05,TUNE.lowerFit));
 } catch(e) {}
 const wallL = () => WORLD_W / 2 - TUNE.arena / 2, wallR = () => WORLD_W / 2 + TUNE.arena / 2;      // stage edges
 // camera / layout info, filled in by resize()
@@ -2059,11 +2199,15 @@ function fitBuild(c) {
   for (const k of ['wl','al','thighUp','calf','mus']) st.Y[k]=build.Y?.[k] ?? THG_BODY.Y[k];
   st.name=build.name; c.pendingBuild=false; c.prevJoints=null;
   const side=c.isPlayer?'player':'opponent';
-  st.cut=build.cut;
+  st.cut=build.cut?.slice();
   if(!st.cut && (TUNE[side+'Outfit']||TUNE[side+'Look']||TUNE[side+'Hair'])){
     const d=st.D,b=st.B;
     st.cut=[12+d.uarm*.075,Math.max(8.4,b.waistB*1.5),b.hipB+5,Math.min(21,b.bustF+1),10+b.bustF*.125,.90,1];
   }
+  // Fit each new build from the unmodified preset, including on Apply.
+  if(st.cut)st.cut[2]*=TUNE.lowerFit;
+  st.B.hipF*=TUNE.lowerFit;st.B.hipB*=TUNE.lowerFit;
+  st.Y.thighFit=1+(TUNE.lowerFit-1)*1.48;
   wardrobe(c);
 }
 function refreshBuilds(key) {
@@ -2991,14 +3135,19 @@ const lp = (a, b, t) => ({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t) });
    gives the overshoot / wobble; maxD keeps it from getting absurd.            */
 const SPRING_G = 900;
 function mkSpring() { return { x: 0, y: 0, vx: 0, vy: 0, ax: 0, ay: 0, pax: 0, pay: 0, init: false }; }
-function stepSpring(s, ax, ay, dt, k, zeta, maxD) {
-  maxD *= TUNE.jiggle; zeta /= clamp(TUNE.jiggle, .6, 1.8);
+function stepSpring(s, ax, ay, dt, k, zeta, maxD, amount=TUNE.jiggle, gravity=SPRING_G) {
+  maxD *= amount;
+  if(gravity) zeta /= clamp(amount, .6, 1.8);
+  if(!maxD){
+    s.x=s.ax=s.pax=ax;s.y=s.ay=s.pay=ay;s.vx=s.vy=0;s.init=true;
+    return;
+  }
   if (!s.init) { s.x = s.pax = ax; s.y = s.pay = ay; s.vx = s.vy = 0; s.init = true; }
   const ay0 = ay, il = dt > 1e-5 ? 1 / dt : 0;
   const avx = clamp((ax - s.pax) * il, -2500, 2500), avy = clamp((ay0 - s.pay) * il, -2500, 2500);
   s.pax = ax; s.pay = ay0; s.ax = ax;
   const w = Math.sqrt(k), d = 2 * zeta * w;
-  ay += SPRING_G / k;                    // gravity acts on the soft part: it sags at rest, floats in free-fall
+  ay += gravity / k;                    // gravity acts on the soft part: it sags at rest, floats in free-fall
   s.ay = ay;
   const n = Math.max(1, Math.ceil(dt * 240)), h = dt / n;
   for (let i = 0; i < n; i++) {
@@ -3021,7 +3170,8 @@ function makeJig() {
 }
 function resetJig(c) { c.jig = makeJig(); c.hair.init = false; c.hair2.init = false; if (c.sash) c.sash.init = false; }
 function jigKick(c, vx, vy, k) {
-  k = (k || 1) * TUNE.jiggle;
+  const strength=k||1;
+  k=strength*TUNE.jiggle;
   for (const key in c.jig) {
     const s = c.jig[key];
     if (c.st?.v46 && (key === 'bust' || key === 'bust2')) {
@@ -3032,6 +3182,9 @@ function jigKick(c, vx, vy, k) {
       const gain = k * (.92 - .08 * side) * limit / Math.hypot(245 * c.S, speed);
       s.vx += (vx - side * c.face * .12 * vy) * gain;
       s.vy += (vy + side * c.face * .29 * vx) * gain;
+    } else if(key==='thighF'||key==='thighB'||key==='hip'){
+      const gain=.065*strength*TUNE.legSway;
+      s.vx+=vx*gain;s.vy+=vy*gain;
     } else {
       s.vx += vx * k; s.vy += vy * k;
     }
@@ -3172,9 +3325,15 @@ function updateJig46(c, dt) {
   const bust = cfg.bust || BASE_JIGGLE.bust, butt = cfg.butt || BASE_JIGGLE.butt, thighs = cfg.thighs || BASE_JIGGLE.thighs;
   stepChest(c,F,dt,bust,mass);
   let a = F.P(B.waistT, B.waistF); stepSpring(jg.belly, a.x, a.y, dt, 270 / mass, .20, 5 * S);
-  a = F.P(0, -B.hipB * .75); stepSpring(jg.hip, a.x, a.y, dt, butt.stiffness / mass, butt.damping, butt.amplitude * S);
-  a = lp(J.pelvis, J.knF, .40); stepSpring(jg.thighF, a.x, a.y, dt, thighs.stiffness / mass, thighs.damping, thighs.amplitude * S);
-  a = lp(J.pelvis, J.knB, .40); stepSpring(jg.thighB, a.x, a.y, dt, thighs.stiffness / mass, thighs.damping, thighs.amplitude * S);
+  // Lower-body motion has its own travel, impulse and damping. The art uses
+  // the displacement to move each cross-section as a unit, never to resize it.
+  const sway=clamp(TUNE.legSway,0,1);
+  a=F.P(0,-B.hipB*.75);
+  stepSpring(jg.hip,a.x,a.y,dt,2.1*butt.stiffness/mass,.68,1.02*S,sway,0);
+  a=lp(J.pelvis,J.knF,.40);
+  stepSpring(jg.thighF,a.x,a.y,dt,2.2*thighs.stiffness/mass,.62,1.45*S,sway,0);
+  a=lp(J.pelvis,J.knB,.40);
+  stepSpring(jg.thighB,a.x,a.y,dt,2.2*thighs.stiffness/mass,.62,1.45*S,sway,0);
   a = lp(J.pelvis, J.knF, hf); stepSpring(jg.hemF, a.x, a.y, dt, 200, .16, 10 * S);
   a = lp(J.pelvis, J.knB, hf); stepSpring(jg.hemB, a.x, a.y, dt, 200, .16, 10 * S);
   a = ponyLocalToWorld(c, headAngleOf(J), -4, 12); stepSpring(jg.lock, a.x, a.y, dt, 150, .12, 11 * S);
@@ -3263,7 +3422,8 @@ function limbMul(prof, t) {
     const base = 1 + (Y.wl - 1) * wCurve(LEG_W, t), up = 1 + tu * (t < .85 ? Math.cos(t / .85 * Math.PI / 2) : 0);
     const calfB = 1 + ca * 1.15 * bump(t, 1.34, .38), calfF = 1 + ca * .3 * bump(t, 1.3, .38);
     const quad = 1 + mus * .11 * bump(t, .42, .36), ham = 1 + mus * .06 * bump(t, .45, .36) + mus * .1 * bump(t, 1.32, .32);
-    const m = Math.max(.3, base * up);
+    const fit=1+((Y.thighFit??1)-1)*(1-ease(clamp((t-.24)/.72,0,1)));
+    const m = Math.max(.3, base * up * fit);
     return [m * quad * calfF, m * ham * calfB];
   }
   return [1, 1];
@@ -3347,19 +3507,32 @@ function tubeGame(A, J, E, prof, t0, t1, grow) {
     if ((L[0].x - m.x) * (J.y - A.y) * ctx.face - (L[0].y - m.y) * (J.x - A.x) * ctx.face > 0) { ctx.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, R[0].x, R[0].y); ctx.closePath(); }
     else { ctx.moveTo(R[0].x, R[0].y); ctx.bezierCurveTo(c2.x, c2.y, c1.x, c1.y, L[0].x, L[0].y); ctx.closePath(); } } } };
 }
+// Pin both ends of a thigh, with a little lateral follow-through at midspan.
+// World offsets are projected onto the moving thigh so either facing works.
+function setLegSway(s,hip,kn) {
+  const dx=kn.x-hip.x,dy=kn.y-hip.y;
+  const len=Math.hypot(dx,dy)||1;
+  ctx.thighJig=.66*ctx.face*((s.x-s.ax)*dy-(s.y-s.ay)*dx)/(len*ctx.S);
+}
+function hipSway(c,F) {
+  const s=c.jig.hip;
+  return .64*((s.x-s.ax)*F.front.x+(s.y-s.ay)*F.front.y)/c.S;
+}
 function tube46(A, J, E, prof, t0, t1, grow) {
   const S = ctx.S, r = .22;
   const a = lp(J, A, r), e = lp(J, E, r);
   const at = t => { if (t < 1 - r) return lp(A, J, t); if (t > 1 + r) return lp(J, E, t - 1);
     const u = (t - (1 - r)) / (2 * r); return lp(lp(a, J, u), lp(J, e, u), u); };
   const wid = t => { let i = 0; while (i < prof.length - 2 && t > prof[i+1][0]) i++; const p = prof[i], q = prof[i+1], u = ease(clamp((t - p[0]) / (q[0] - p[0]), 0, 1));
-    const w = [lerp(p[1], q[1], u) + grow, lerp(p[2], q[2], u) + grow];
-    if (prof === LEG && t < 1.12) { const j = clamp(ctx.thighJig || 0, -1.4, 1.4) * Math.max(0, 1 - t / 1.12); w[0] += j; w[1] += j; }
-    return w; };
+    return [lerp(p[1], q[1], u) + grow, lerp(p[2], q[2], u) + grow]; };
   const L = [], R = [], N = 30;
   for (let i = 0; i <= N; i++) { const t = lerp(t0, t1, i / N), p = at(t), m = at(Math.max(0, t - .03)), n = at(Math.min(2, t + .03));
     let dx = n.x - m.x, dy = n.y - m.y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d; const w0 = wid(t), mm = limbMul(prof, t), w = [(w0[0] - grow) * mm[0] + grow, (w0[1] - grow) * mm[1] + grow], f = ctx.face;
-    const nx = dy * f, ny = -dx * f; L.push({ x: p.x + nx * w[0] * S, y: p.y + ny * w[0] * S }); R.push({ x: p.x - nx * w[1] * S, y: p.y - ny * w[1] * S }); }
+    const nx=dy*f,ny=-dx*f;
+    const drift=(prof===LEG||prof===PANT)&&t>0&&t<1 ? (ctx.thighJig||0)*Math.sin(Math.PI*t)**2 : 0;
+    L.push({x:p.x+nx*(w[0]+drift)*S,y:p.y+ny*(w[0]+drift)*S});
+    R.push({x:p.x+nx*(drift-w[1])*S,y:p.y+ny*(drift-w[1])*S});
+  }
   return { L, R, path: () => { trace(L.concat(R.slice().reverse())); if (t0 === 0) { const m = lp(L[0], R[0], .5), wd = Math.hypot(L[0].x - R[0].x, L[0].y - R[0].y), ln = Math.hypot(J.x - A.x, J.y - A.y) || 1, k = lp(A, J, -Math.max(.13, .62 * wd / ln));
     ctx.moveTo(L[0].x, L[0].y); const c1 = { x: L[0].x + k.x - A.x, y: L[0].y + k.y - A.y }, c2 = { x: R[0].x + k.x - A.x, y: R[0].y + k.y - A.y };
     if ((L[0].x - m.x) * (J.y - A.y) * ctx.face - (L[0].y - m.y) * (J.x - A.x) * ctx.face > 0) { ctx.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, R[0].x, R[0].y); ctx.closePath(); }
@@ -4356,8 +4529,7 @@ function courtShoe(c,kn,an,toe,far){
 }
 function atelierLeg(c,hip,kn,an,toe,far) {
   const a=c.art,i=a.slot,S=c.S;
-  const th=far?c.jig.thighB:c.jig.thighF,side=torsoFrame(c.joints,c.face,S).front;
-  ctx.thighJig=clamp(((th.x-th.ax)*side.x+(th.y-th.ay)*side.y)*.37,-1.42,1.42);
+  setLegSway(far?c.jig.thighB:c.jig.thighF,hip,kn);
   const dark=i===4?'#fff2eb':a.ink;
   satinLimb(hip,kn,an,true,a.skin,far);
   const trim=(t,w,col,tilt=0)=>trimAt(hip,kn,an,LEG,t,w,col,'#4d2a37',tilt);
@@ -4578,13 +4750,13 @@ function atelierTorso(c,F){
   const seam=(p,col=a.gold,r=.6)=>sew(p,null,col,r);
   ctx.save();dressFrame(c,F);
   const axis=F.front,j=c.jig,offset=(s)=>((s.x-s.ax)*axis.x+(s.y-s.ay)*axis.y)/S;
-  const hip=clamp(offset(j.hip)*.5,-2,2);
+  const hip=hipSway(c,F);
   const core=clamp(offset(j.belly)*.34,-1.4,1.4);
   // In this frame y = -54 at the base of the neck and 0 at the hips.
   const body=sew(`M-4 -57 C-6 -54 ${-shoulder} -54 ${-shoulder-1} -49
    Q${-shoulder-1} -44 ${-w-3} -38 C${-w-2} -31 ${-w} -25 ${-w} -20
-   C${-w} -14 ${-h+hip} -10 ${-h+hip} -1 Q${-h} 4 -1 9
-   Q${h} 5 ${h} -1 C${h-1} -10 ${w+2+core} -16 ${w+2+core} -20 Q${w+2+core} -28 ${shoulder+1} -38
+   C${-w} -14 ${-h+hip} -10 ${-h+hip} -1 Q${-h+hip} 4 ${-1+hip} 9
+   Q${h+hip} 5 ${h+hip} -1 C${h-1+hip} -10 ${w+2+core} -16 ${w+2+core} -20 Q${w+2+core} -28 ${shoulder+1} -38
    L${shoulder+1} -48 C${shoulder+1} -54 6 -52 4 -57Z`,skin,skinLine,1.1);
   ctx.save();ctx.clip(body);
   sew(`M${-shoulder-1} -49 Q-9 -42 -10 -35 C-10 -26 ${-w+3} -25 ${-w+2} -21 Q${-w} -12 ${-h+5} -9 L${-h} 8 L-36 0 L-32 -55Z`,shade);
@@ -4613,8 +4785,9 @@ function atelierTorso(c,F){
     }
   }
   ctx.restore();
+  ctx.save();ctx.translate(hip,0);
   if(a.ref) {
-    ctx.save();ctx.translate(hip*.54,0);hem9(c,w,h,satin,gold);ctx.restore();
+    hem9(c,w,h,satin,gold);
   } else {
   // The hip seam covers the tops of the two independent leg layers.
   const lower=sew(`M${-h+.95} -5.3 Q-8 -8 2 -4 Q10 -7 ${h-1.1} -5.2 C${h-4} -2 10 1 5 9 Q2 12 -2 9 Q-8 1 ${-h+.95} -5.3Z`,i===1?a.fabric:a.ink,outline,.89);
@@ -4636,6 +4809,7 @@ function atelierTorso(c,F){
   brooch(a,jewel,i===1?-5:-6,1.04,i===3||i===1||i===6?6:0);
   if(i===2||i===5||i===6)seam(`M-15 -7 Q-10 3 ${jewel} -6`,gold,.64);
   }
+  ctx.restore();
   drawChestPair(c,F,satin,gold,skinLine);
   if(a.ref){collar9(a);ctx.restore();return}
   const strap=i===1||i===3?a.lining:a.ink;
@@ -4662,8 +4836,8 @@ function drawAtelier(c,F,ang) {
   if(c.state==='ragdoll') {
     ctx.beginPath();ctx.rect(c.x-450,c.y-1000,900,1003.25);ctx.clip();
   }
-  const hipLag=clamp(((c.jig.hip.x-c.jig.hip.ax)*F.front.x+(c.jig.hip.y-c.jig.hip.ay)*F.front.y)*.31,-1.85,1.85);
-  const hip=F.P(.008,-cut[2]*.47+hipLag),farHip=F.P(.008,cut[2]*.46+hipLag*.46);
+  const hipLag=hipSway(c,F);
+  const hip=F.P(.008,-cut[2]*.47+hipLag),farHip=F.P(.008,cut[2]*.46+hipLag);
   const near=F.P(.914,-cut[0]+.8), far=F.P(.91,cut[0]-1);
   const cross=c.pose.bFront>.5 && c.state!=='ragdoll';
   if(c.look?.atelier!=null)flowingHair(c);
@@ -4688,6 +4862,7 @@ function drawAtelier(c,F,ang) {
   if(cross)atelierArm(c,far,J.elB,J.haB,false,'B');
 }
 function drawLowerBody(c,J,F,o,hip0,hip1) {
+  if(V46)setLegSway(c.jig.thighB,hip1,J.knB);
   drawLeg(hip1,J.knB,J.anB,J.toeB,o,true);
   if (V46) thighAO(hip0,hip1,J);
   drawTorso(J,F,o);
@@ -4698,6 +4873,7 @@ function drawLowerBody(c,J,F,o,hip0,hip1) {
   ctx.moveTo(root.x+rx*F.front.x,root.y+rx*F.front.y);
   ctx.ellipse(root.x,root.y,rx,6.15*S,phi,0,TAU);
   ctx.clip('evenodd');
+  if(V46)setLegSway(c.jig.thighF,hip0,J.knF);
   drawLeg(hip0,J.knF,J.anF,J.toeF,o,false);
   if (Y.top!=='swim' && Y.bottom!=='skirt' && Y.bottom!=='long') {
     const pants=Y.bottom==='pants';
@@ -4717,13 +4893,11 @@ function drawFighter46(c) {
   ctx.bodyJigBust = { x:c.jig.bust.x-c.jig.bust.ax, y:c.jig.bust.y-c.jig.bust.ay };
   ctx.bodyJigBust2 = { x:c.jig.bust2.x-c.jig.bust2.ax, y:c.jig.bust2.y-c.jig.bust2.ay };
   { const bk = (c.st.jiggle && c.st.jiggle.bust) || BASE_JIGGLE.bust; ctx.bustSquash = bk.squash == null ? .35 : clamp(bk.squash, 0, 1.2); }
-  ctx.bodyJigHip = { x:c.jig.hip.x-c.jig.hip.ax, y:c.jig.hip.y-c.jig.hip.ay };
-  const tf = F.front, thf = c.jig.thighF, thb = c.jig.thighB;
-  const tj = s => (s.x-s.ax)*tf.x + (s.y-s.ay)*tf.y;
-  ctx.thighJig = (tj(thf)+tj(thb))*.25;
+  const sway=hipSway(c,F);
+  ctx.bodyJigHip={x:sway*S*F.front.x,y:sway*S*F.front.y};
   if(c.art) { drawAtelier(c,F,ang);ctx.restore();return; }
   const shF = F.P(.91, -2.4), shB = F.P(.93, 2);
-  const hip0 = F.P(.05, -2), hip1 = F.P(.07, 2.5);
+  const hip0 = F.P(.05, -2+sway), hip1 = F.P(.07, 2.5+sway);
   if (Y.cape) drawCape(c, J, F, o, .86, o.cape, o.lining);
   if (Y.tails) drawCape(c, { ...J, neck: J.pelvis }, { P: (t, s) => F.P(t * .2, s * .8) }, o, .6, o.cape, o.lining);
   if (Y.bottom === 'sarong') drawFlap(c, J, F, o, true);
@@ -5456,6 +5630,7 @@ function composeFace(c) {
   if(h.ref===3||h.ref===8||h.ref===34)p.hair.back='bob';
   if(h.ref===12||h.ref===19)p.hair.bangs='wispy';
   p.atelier=h.slot;
+  p.spriteRef=c.features.ref||0;
   p.colors={...p.colors,hair:h.hair,skin:a.skin,accent:a.gem,metal:a.gold};
   p.headpiece=TUNE.hideTrims?'none':a.hat||'atelier';
   p.glasses=c.features.ref===27;
@@ -5468,6 +5643,7 @@ function resolveFace(c) {
   const base=custom || (c.art?composeFace(c):FIGHTER_FACES[key]);
   if(!base)return null;
   const copy={...base,colors:{...base.colors,skin:c.outfit.skin||base.colors.skin}};
+  if(!custom)copy.spriteStyle=!TUNE.detailedFaces;
   if(custom && c.art && TUNE.playerHair){
     const hair=composeFace(c);
     copy.hair=hair.hair;copy.atelier=hair.atelier;copy.headpiece=hair.headpiece;copy.fabric=hair.fabric;
@@ -6857,7 +7033,7 @@ document.addEventListener('touchmove', e => { if (!e.target.closest?.('#dbg, #se
 /* ---- hidden tuning panel ---- */
 const dbg = document.getElementById('dbg');
 const SLIDERS = [['gravity','Gravity',.4,1.8,.05],['stiffness','Joint stiff',.15,1.6,.05],['damping','Damping',0,3,.1],['bounce','Bounce',0,2,.05],['launch','Launch force',.4,1.8,.05],
-  ['jiggle','Jiggle',0,2,.05],['friction','Floor friction',.2,3,.1],['arena','Stage width',520,2200,20],['stun','Stun length',.5,2,.05]];
+  ['jiggle','Upper jiggle',0,2,.05],['legSway','Leg sway',0,1,.05],['friction','Floor friction',.2,3,.1],['arena','Stage width',520,2200,20],['stun','Stun length',.5,2,.05]];
 const fmt = (k, v) => k === 'arena' ? String(v) : (+v).toFixed(2);
 function buildDebug() {
   const panel=(id,label)=>'<div class="build-row"><label>'+label+' build<select data-build="'+id+'Build">'+
@@ -6960,6 +7136,9 @@ function refreshRoom(message){
   ui('roomSet').value=current?String(current.slot+1):PARTS.every(p=>TUNE[side+p]===trimChoice(p))?'0':'-1';
   ui('autoRival').checked=!!TUNE.shuffleRival;ui('showTrims').checked=!TUNE.hideTrims;
   ui('roomJiggle').value=TUNE.jiggle;ui('roomAmount').textContent=TUNE.jiggle.toFixed(2);
+  ui('spriteFaces').checked=!TUNE.detailedFaces;
+  ui('roomSway').value=TUNE.legSway;ui('swayAmount').textContent=TUNE.legSway.toFixed(2);
+  ui('roomFit').value=Math.round(TUNE.lowerFit*100);ui('fitAmount').textContent=Math.round(TUNE.lowerFit*100)+'%';
   ui('roomName').textContent=DOA_COSTUMES[viewFighterIndex()].name;
   const info=mask===15?'Everything is locked. Uncheck a lock to shuffle that part.':
     !player && TUNE.shuffleRival?'Unlocked opponent parts change at the start of each match. Lock a part to keep it.':
@@ -7054,6 +7233,12 @@ ui('clearRoom').onclick=()=>{
 ui('autoRival').onchange=e=>{TUNE.shuffleRival=+e.target.checked;refreshRoom()};
 ui('showTrims').onchange=e=>{TUNE.hideTrims=+!e.target.checked;refreshRoom()};
 ui('roomJiggle').oninput=e=>{TUNE.jiggle=Number(e.target.value);ui('roomAmount').textContent=TUNE.jiggle.toFixed(2)};
+ui('spriteFaces').onchange=e=>{TUNE.detailedFaces=+!e.target.checked;refreshRoom()};
+ui('roomSway').oninput=e=>{TUNE.legSway=Number(e.target.value);ui('swayAmount').textContent=TUNE.legSway.toFixed(2)};
+ui('roomFit').oninput=e=>{
+  TUNE.lowerFit=Number(e.target.value)/100;ui('fitAmount').textContent=e.target.value+'%';
+  fitBuild(ROOM.model);
+};
 ui('roomMotion').onclick=()=>{ROOM.impulse=.55;jigKick(ROOM.model,280,-410,1)};
 ui('roomSave').onclick=()=>finishRoom(true);
 ui('roomClose').onclick=ui('roomCancel').onclick=()=>finishRoom(false);
