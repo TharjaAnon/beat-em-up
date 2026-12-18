@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Move Studio · 2.0R</title>
+<title>Move Studio · 2.0T</title>
 <style>
-:root{color-scheme:dark;--base:#0c1016;--bar:#141921;--panel:#171d26;--light:#222a36;--border:#303946;--dim:#a4b1c3;--ink:#eff4fc;--a:#68efc6;--b:#ff986d;--hit:#ff628d;--hurt:#74b6ff;--grab:#ffc673;--mono:ui-monospace,"SFMono-Regular",Consolas,monospace;--owner:var(--a)}
+:root{color-scheme:dark;--base:#0c1016;--bar:#141921;--panel:#171d26;--light:#222a36;--border:#303946;--dim:#a4b1c3;--ink:#eff4fc;--a:#68efc6;--b:#ff986d;--hit:#ff303a;--hurt:#c4c6cc;--grab:#ffbd48;--mono:ui-monospace,"SFMono-Regular",Consolas,monospace;--owner:var(--a)}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--base);overflow:hidden}
 body{font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;color:var(--ink);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
@@ -149,6 +149,33 @@ dialog h2{margin:0;font-size:19px}
  #viewTop,#viewBottom{left:5px;right:5px}#viewTop{top:4px}#viewBottom{bottom:4px}#view button{min-height:30px}
 }
 @media(max-width:365px),(max-height:530px) and (max-width:655px){.narrowHide{display:none!important}#bar .ico{width:27px}#bar #play{width:29px}#viewTop{gap:1px}#view .ico{width:29px}}
+
+#viewBottom{container-type:inline-size}
+#viewBottom .swatch{border-radius:50%;width:12px;height:12px}
+#viewBottom #hurts .swatch{border-radius:7px;width:16px;height:10px}
+#panel .circleTools [data-act=restoreZones]{flex:2}
+#viewBottom #vectors{color:#dbbaff;white-space:nowrap}
+#viewBottom #vectors[aria-pressed=false]{color:var(--dim)}
+@container (max-width:520px){#viewBottom #vectors span,#viewBottom #ghost span{display:none}#viewBottom button{padding:0 6px}}
+@container (max-width:405px){#viewBottom #touchLabel{font-size:10px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#viewBottom button{padding:0 5px;gap:3px;font-size:11px}}
+@container (max-width:290px){#viewBottom #touchLabel{display:none}}
+#panel .frameData{display:grid;grid-template-columns:.95fr 1.13fr 1.1fr;gap:4px;margin:0 0 10px}
+#panel .frameData button{display:grid;min-width:0;align-content:center;gap:4px;letter-spacing:.02em;line-height:1.1;min-height:51px;padding:3px 0;font-size:10px;color:#a9bbd0}
+#panel .frameData b{font:700 13px var(--mono);color:var(--ink)}
+#panel .frameData[data-phase=STARTUP] button:first-child,#panel .frameData[data-phase=RECOVERY] button:last-child{background:#1c3941;border-color:#4c9e9b}
+#panel .frameData[data-phase=ACTIVE] .live{background:#39212c;border-color:#be556a}
+#panel .frameData .live b{color:#ff8490}
+#panel .zoneSlider{display:grid;grid-template-columns:54px 1fr 67px;align-items:center;gap:7px;margin:5px 0;font-size:12px;color:#c7d4e3}
+#panel .zoneSlider input{min-width:0;margin:0}
+#panel .zoneSlider input[type=range]{accent-color:var(--tint);touch-action:pan-y}
+#panel .zoneSlider input[type=number]{font:600 13px var(--mono);color:var(--tint);padding-inline:4px}
+#panel .circleTools{display:flex;gap:6px;margin:7px 0 9px}
+#panel .circleTools button{padding:0 5px;flex:1;font-size:12px}
+#panel .circleTools button.accent{background:#1b3636;border-color:#376862;color:#8cf5d9}
+#panel .zoneName{margin:0 0 6px}#panel .zoneName select{font-size:12px}
+#panel .frameLinks{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:9px}
+#panel .frameLinks button{font:11px var(--mono);padding:2px 7px;min-height:30px}
+#panel .hot{color:#ff828e}
 </style><style>
 :root{--dock:242px;--left:222px;--right:308px}
 header{height:55px;gap:6px;padding-inline:12px}
@@ -305,7 +332,7 @@ body.hideTool main{--right:0px}
 </style></head>
 <body>
 <header>
-<div class="logo"><svg viewBox="0 0 30 30"><path d="M4 23 13 6l13 17H4L20 12"/><g fill="#141921"><circle cx="13" cy="6" r="3.4"/><circle cx="4" cy="23" r="3"/><circle cx="26" cy="23" r="3"/></g></svg>Move Studio <span class="brandTag">2.0R</span></div>
+<div class="logo"><svg viewBox="0 0 30 30"><path d="M4 23 13 6l13 17H4L20 12"/><g fill="#141921"><circle cx="13" cy="6" r="3.4"/><circle cx="4" cy="23" r="3"/><circle cx="26" cy="23" r="3"/></g></svg>Move Studio <span class="brandTag">2.0T</span></div>
 <i class="divider"></i>
 <input id="name" aria-label="Move name" title="Rename your move" maxlength="70" placeholder="Untitled move">
 <span id="saved" class="mid">Draft</span>
@@ -342,6 +369,7 @@ body.hideTool main{--right:0px}
 <div id="viewBottom" class="row">
 <button id="hits"><i class="swatch" style="color:var(--hit)"></i>Hitboxes</button>
 <button id="hurts"><i class="swatch" style="color:var(--hurt)"></i>Hurtboxes</button>
+<button id="vectors" aria-pressed="true" title="Show launch angles" aria-label="Show launch angles">↗<span> Angles</span></button>
 <button id="ghost" data-icon="ghost" title="Previous and next key poses"><span class="phoneHide">Ghosts</span></button>
 <span id="touchLabel"></span></div>
 </section>
@@ -468,7 +496,7 @@ const $=id=>document.getElementById(id),icon=k=>'<svg aria-hidden="true" viewBox
 document.querySelectorAll('[data-icon]').forEach(el=>{el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon));if(el.title)el.setAttribute('aria-label',el.title)});
 const copy=o=>JSON.parse(JSON.stringify(o)),clamp=(x,l,h)=>Math.max(l,Math.min(h,x)),lerp=(x,y,t)=>x+(y-x)*t,round=x=>Math.round(x*1000)/1000;
 const tau=Math.PI*2,deg=180/Math.PI,point=(x,y)=>({x,y}),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),mix=(a,b,u)=>point(lerp(a.x,b.x,u),lerp(a.y,b.y,u));
-const colors=['#68efc6','#ff986d'],shade=['#388675','#b65f46'],paints={hit:'#ff628d',hurt:'#74b6ff',grab:'#ffc673'};
+const colors=['#68efc6','#ff986d'],shade=['#388675','#b65f46'],paints={hit:'#ff303a',hurt:'#c4c6cc',grab:'#ffbd48'};
 const id=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9);
 const rig={D:{thigh:60,shin:58,torso:54,uarm:32,farm:29,headDist:22,foot:10}};
 const names=['hx','height','roll','lean','head','aF1','aF2','aB1','aB2','lF1','lF2','lB1','lB2'];
@@ -478,14 +506,19 @@ const anchors={upperF:"Lead upper arm",lowerF:"Lead forearm",upperB:"Rear upper 
 const kinds=['Punch','Kick','Throw','Defense','Combo','Special','Movement','Aerial','Reaction','Idle','Other'];
 const eases=['Smooth','Linear','Hold','Ease in','Ease out'];
 const zones=['high','mid','low','any'],launches=['none','body','head','chin','sweep','slam','throw','crumple','mid'];
-const roles=['hit','hurt','grab'],formats=['rect','circle'];
+const roles=['hit','hurt','grab'],formats=['rect','circle','rounded'];
 const blankKey=(f,p=base,e='Smooth')=>({f,p:p.slice(),e});
 function createBox(side,role,anchor,from,to,more={}){
- return {id:id(),side,role,anchor,form:'rect',x:0,y:0,w:26,h:24,from,to,follow:false,enabled:true,damage:role==='hurt'?0:12,level:'mid',...more}
+ return {id:id(),side,role,anchor,form:'circle',x:0,y:0,w:26,h:24,from,to,follow:false,enabled:true,damage:role==='hurt'?0:12,level:'mid',...more}
 }
 function defaults(side){
- const defs=[['head',29,29],['ribs',32,39],['waist',31,28],['thighF',21,53],['thighB',21,53],['shinF',15,46],['shinB',15,46]];
- return defs.map(([a,w,h])=>createBox(side,'hurt',a,0,null,{w,h,follow:a!=='head',form:a==='head'?'circle':'rect'}))
+ const out=[createBox(side,'hurt','head',0,null,{w:30,h:30})];
+ const pad=(anchor,w,h,roundness=100)=>out.push(createBox(side,'hurt',anchor,0,null,{form:'rounded',follow:true,w,h,roundness}));
+ pad('ribs',36,41,82);pad('waist',32,34,80);
+ for(const k of ['F','B']){
+  pad('thigh'+k,23,65);pad('shin'+k,17,62)
+ }
+ return out
 }
 function project(name='Untitled',kind='Punch',frames=48){
  return {id:id(),name,kind,frames,arcs:[arcDefaults(frames,kind==='Aerial'),arcDefaults(frames,false)],gap:105,notes:'',tracks:[[blankKey(0)],[blankKey(0)]],boxes:[...defaults(0),...defaults(1)],force:240,up:0,stun:17,pause:4,release:0,launch:kind==='Throw'?'throw':'body'}
@@ -493,11 +526,11 @@ function project(name='Untitled',kind='Punch',frames=48){
 function template(t){
  const p=project(t.name,t.kind,t.frames);
  p.tracks=t.keys.map(keys=>keys.map(([f,...v])=>blankKey(f,v,'Linear')));
- p.boxes.push(...t.boxes.map(b=>createBox(b.side,b.role,b.anchor,b.from,b.to,b)));
+ p.boxes.push(...t.boxes.map(b=>createBox(b.side,b.role,b.anchor,b.from,b.to,{...b,form:'circle',h:b.w})));
  for(const k of ['gap','force','up','stun','pause','release','launch'])p[k]=t[k];
  const early=p.boxes.filter(b=>!b.side&&b.role==='hit');
  // Templates use the recorded impact point along each forearm or shin.
- const shifts={'Level change':-14,'Tide hammer':-13,'Piston drive':-12,'Flare rise':-25};
+ const shifts={'Calf check':-6,'Level change':-14,'Tide hammer':-13,'Piston drive':-12,'Flare rise':-25};
  for(const [n,b] of early.entries()){
    if(Object.hasOwn(shifts,p.name))b.x=shifts[p.name];
    if(n!==early.length-1){
@@ -511,13 +544,13 @@ function demo(){
  const lift=[-4,125,0,-.1,.09,.54,1.67,.08,2,1.33,2.1,-.14,.1],kick=[4,127,0,-.42,.21,.29,1.03,-.69,.64,2.17,.06,-.08,.07];
  p.tracks[0]=[[0,base],[9,lift],[16,kick],[20,kick],[31,lift],[46,base]].map(([f,v])=>blankKey(f,v));
  p.tracks[1]=[blankKey(0),blankKey(16),blankKey(23,[-9,118,0,-.4,-.15,.32,1.06,-.41,.65,.51,.58,-.3,.48]),blankKey(41)];
- p.boxes.push(createBox(0,'hit','anF',15,21,{damage:18,w:33,h:28,level:'high',x:4}));
+ p.boxes.push(createBox(0,'hit','anF',15,21,{damage:18,w:33,h:33,level:'high',x:4}));
  p.launch='head';p.up=290;p.force=380;p.release=16;return p
 }
-let doc=demo(),frame=16,side=0,joint='anF',chosen=doc.boxes.at(-1).id,tab='pose',tool='',clip=null;
+let doc=demo(),frame=16,side=0,joint='anF',chosen=doc.boxes.at(-1).id,tab='boxes',tool='',clip=null;
 let playing=false,looping=true,showHits=true,showHurt=true,ghost=false,mirror=false,zoom=1,pan=point(0,0),scale=1,origin=point(0,0),cam=null;
 let historyBack=[],historyFwd=[],shelf={},dirty=true,pendingSave,toastTimer;
-const storage='beu-move-studio-r2',draftKey=storage+'-draft';
+const storage='beu-move-studio-t2',draftKey=storage+'-draft';
 const track=()=>doc.tracks[side],keyAt=()=>track().find(k=>k.f===frame),selected=()=>doc.boxes.find(b=>b.side===side&&b.id===chosen);
 function tween(type,u){return type==='Hold'?0:type==='Smooth'?u*u*(3-2*u):type==='Ease in'?u*u:type==='Ease out'?1-(1-u)*(1-u):u}
 function sample(i,f){
@@ -567,28 +600,50 @@ function animated(i,f,p=sample(i,f)){
 const scene=f=>[solve(0,animated(0,f)),solve(1,animated(1,f))];
 const visible=(b,f)=>b.enabled&&b.from<=f&&(b.to==null||b.to>=f);
 const bones={upperF:["neck","elF"],lowerF:["elF","haF"],upperB:["neck","elB"],lowerB:["elB","haB"],thighF:['pelvis','knF'],thighB:['pelvis','knB'],shinF:['knF','anF'],shinB:['knB','anB'],ribs:['neck','pelvis'],waist:['neck','pelvis'],pelvis:['neck','pelvis'],neck:['neck','pelvis'],head:['head','neck'],haF:['elF','haF'],haB:['elB','haB'],elF:['neck','elF'],elB:['neck','elB'],knF:['pelvis','knF'],knB:['pelvis','knB'],anF:['knF','anF'],anB:['knB','anB']};
-function area(b,J){
- const j=J[b.side],a=j[b.anchor],q=bones[b.anchor];
+function boxAnchor(b,j){
+ const q=bones[b.anchor];
+ return q&&b.along!=null?mix(j[q[0]],j[q[1]],b.along):j[b.anchor]
+}
+function cornerRadius(b){
+ if(b.form==='circle')return b.w/2;
+ return b.form==='rounded'?Math.min(b.w,b.h)*(b.roundness??100)/200:0
+}
+function area(b,J,dir=sign(b.side)){
+ const j=J[b.side],a=boxAnchor(b,j),q=bones[b.anchor];
  let angle=0;
  if(b.follow&&q&&b.form!=='circle'){
   const p=j[q[0]],r=j[q[1]];angle=Math.atan2(p.x-r.x,r.y-p.y)
  }
- return {x:a.x+b.x*sign(b.side),y:a.y+b.y,w:b.w,h:b.form==='circle'?b.w:b.h,round:b.form==='circle',angle,b}
+ return {x:a.x+b.x*dir,y:a.y+b.y,w:b.w,h:b.form==='circle'?b.w:b.h,round:b.form==='circle',radius:cornerRadius(b),angle,b}
 }
 function rotate(v,a){const c=Math.cos(a),s=Math.sin(a);return point(c*v.x-s*v.y,s*v.x+c*v.y)}
+// A rounded box is the sum of an oriented inner rectangle and a disk.
+// The inner rectangle can collapse to a segment (capsule) or a point (circle).
+function coreDist2(x,y,hw,hh){
+ const u=Math.max(0,Math.abs(x)-hw),v=Math.max(0,Math.abs(y)-hh);
+ return u*u+v*v
+}
 function overlaps(a,b){
- if(a.round&&b.round)return dist(a,b)<=(a.w+b.w)/2;
- if(!a.round&&b.round)return overlaps(b,a);
- const v=point(a.x-b.x,a.y-b.y);
- if(a.round){
-   const p=rotate(v,-b.angle);
-   return Math.hypot(Math.max(0,Math.abs(p.x)-b.w/2),Math.max(0,Math.abs(p.y)-b.h/2))<=a.w/2
+ const ar=a.radius,br=b.radius,r=ar+br,rr=r*r+1e-8;
+ const ax=a.w/2-ar,ay=a.h/2-ar,bx=b.w/2-br,by=b.h/2-br;
+ const dx=b.x-a.x,dy=b.y-a.y;
+ if(!ax&&!ay&&!bx&&!by)return dx*dx+dy*dy<=rr;
+ const ca=Math.cos(a.angle),sa=Math.sin(a.angle),cb=Math.cos(b.angle),sb=Math.sin(b.angle);
+ const x=dx*ca+dy*sa,y=dy*ca-dx*sa,u=-dx*cb-dy*sb,v=dx*sb-dy*cb;
+ if(!bx&&!by)return coreDist2(x,y,ax,ay)<=rr;
+ if(!ax&&!ay)return coreDist2(u,v,bx,by)<=rr;
+ const c=ca*cb+sa*sb,s=ca*sb-sa*cb,C=Math.abs(c),S=Math.abs(s);
+ const gap=Math.max(Math.abs(x)-ax-C*bx-S*by,Math.abs(y)-ay-S*bx-C*by,
+                    Math.abs(u)-bx-C*ax-S*ay,Math.abs(v)-by-S*ax-C*ay);
+ if(gap<=1e-9)return true;
+ if(gap>r+1e-9)return false;
+ // Check the nearest corner against the opposite core. Testing both ways
+ // also handles parallel edges and end caps without accepting square corners.
+ for(let i=-1;i<=1;i+=2)for(let j=-1;j<=1;j+=2){
+   if(coreDist2(x+c*i*bx-s*j*by,y+s*i*bx+c*j*by,ax,ay)<=rr||
+      coreDist2(u+c*i*ax+s*j*ay,v-s*i*ax+c*j*ay,bx,by)<=rr)return true
  }
- const extent=(box,axis)=>.5*(Math.abs(Math.cos(box.angle-axis))*box.w+Math.abs(Math.sin(box.angle-axis))*box.h);
- for(const axis of [a.angle,a.angle+Math.PI/2,b.angle,b.angle+Math.PI/2]){
-   if(Math.abs(v.x*Math.cos(axis)+v.y*Math.sin(axis))>extent(a,axis)+extent(b,axis))return false
- }
- return true
+ return false
 }
 function collisions(z){
  const out=[];
@@ -5338,6 +5393,8 @@ const modes=['Automatic','Hybrid','Manual'],reactions=['Auto','Flinch','Stagger'
 const windows=['Punch','Kick','Throw','Jump','Guard'],conditions=['Hit','Block','Miss','Always'],triggers=['Contact','Release','Floor','Wall','Frame'];
 const trackInfo={Punch:'#65e3bd',Kick:'#91bbff',Throw:'#efbc78',Jump:'#cb95ff',Guard:'#a2b9cb',Invulnerable:'#dbadfc',Release:'#ffa958',Impact:'#ff789d'};
 let extraTracks=true,openTracks=new Set(['Punch','Kick']),windowId=null,freezeArt=false,ghostLevel=.18;
+const drawForms={hit:'circle',grab:'circle',hurt:'rounded'};
+let showAngles=true,solo=false,drawForm='circle';
 let workspace='edit',advanceView=null,windowPan=0,zoomTime=1,cacheTest=null,aim=null,simGhost=false,selectedInput='Punch',armedRoute=null;
 const buttonsOf=type=>['Punch','Kick','Throw','Jump','Guard'].includes(type);
 const extendsBox=b=>b.role!=='hurt';
@@ -5359,7 +5416,7 @@ function extend(p){
 function addArms(p){
  for(let i=0;i<2;i++)for(const a of ['upperF','lowerF','upperB','lowerB']){
    if(!p.boxes.some(b=>b.role==='hurt'&&b.side===i&&b.anchor===a))
-    p.boxes.push(createBox(i,'hurt',a,0,null,{follow:true,w:12,h:27}))
+    p.boxes.push(createBox(i,'hurt',a,0,null,{form:'rounded',w:16,h:a.startsWith('upper')?36:33,roundness:100,follow:true}))
  }
  return p
 }
@@ -5372,13 +5429,13 @@ function extendJoint(j){
 }
 function defaultZones(p){
  addArms(p);
- try{const saved=JSON.parse(localStorage.getItem('ms-r-zones'));
+ try{const saved=JSON.parse(localStorage.getItem('ms-t-zones'));
  if(saved?.length){let q=copy(p);q.boxes=q.boxes.filter(extendsBox).concat(saved.map(b=>({...b,from:0,to:null,id:id()})));validate(q);p.boxes=q.boxes}}catch{}
  return extend(p)
 }
 function pinZones(){
  const zones=doc.boxes.filter(b=>b.role==='hurt');
- try{localStorage.setItem('ms-r-zones',JSON.stringify(zones));notice('New moves will use these hurtboxes for the full timeline.')}catch{notice('Storage unavailable')}
+ try{localStorage.setItem('ms-t-zones',JSON.stringify(zones));notice('New moves will use these hurtboxes for the full timeline.')}catch{notice('Storage unavailable')}
 }
 const uid=()=>id();
 function newWin(type,start=frame,end=Math.min(doc.frames,start+7)){
@@ -5421,6 +5478,7 @@ function protectedAt(p,i,f,anchor){
 function transferCheck(p){
  extend(p);
  check(modes.includes(p.response)&&windows.includes(p.binding)&&Number.isInteger(p.landLag)&&p.landLag>=0&&p.landLag<=90&&Array.isArray(p.windows)&&p.windows.length<=160);
+ for(const b of p.boxes)check(b.along==null||Number.isFinite(b.along)&&b.along>=0&&b.along<=1&&Object.hasOwn(bones,b.anchor));
  const seen=new Set();
  for(const w of p.windows){
   check(typeof w.id==='string'&&w.id===clean(w.id)&&w.id.length<100&&!seen.has(w.id));seen.add(w.id);
@@ -5507,21 +5565,43 @@ function hideMode(){
  pause();stopBattle();safeView()
 }
 function zoneArrow(b,J){
- const p=screen(area(b,J)),fx=b.fx,a=fx.angle/deg,len=27+fx.power*.093;
+ const p=screen(area(b,J)),fx=b.fx,a=fx.angle/deg,len=arrowBase(b)+fx.power*.093;
  return {p,q:point(p.x+len*Math.cos(a)*sign(b.side)*(mirror?-1:1),p.y-len*Math.sin(a))}
 }
-function arrowAndPrediction(J){
+function arrowBase(b){return Math.max(34,b.w*scale/2+16)}
+function launchIndicator(z,dir){
+ if(!showHits||!showAngles||!z.b.fx||!extendsBox(z.b))return;
+ const p=screen(z),fx=z.b.fx,a=fx.angle/deg;
+ const len=clamp(22+fx.power*.055,28,88)+z.w*scale/2;
+ const u=point(Math.cos(a)*dir*(mirror?-1:1),-Math.sin(a));
+ const pos=(n,d=0)=>point(p.x+u.x*n-u.y*d,p.y+u.y*n+u.x*d);
+ const end=pos(len);
+ for(const [c,n] of [['#100f1dcd',4.2],['#e2baff',2.1]]){
+  line(ctx,p,end,c,n);for(const d of [-4,4])line(ctx,end,pos(len-7,d),c,n)
+ }
+ const mark=pos(len+20),x=clamp(mark.x,19,W-19),y=clamp(mark.y,48,H-40);
+ rect(ctx,x-18,y-9,36,18,'#20172ef0','#be89e4',1,5);
+ label(ctx,Math.round(fx.angle)+'°',x,y,'#eddaff',11,'center')
+}
+function arrowAndPrediction(J,z){
  aim=null;
- const b=selected();
- if(!b||!extendsBox(b)||!b.fx||!showHits||tab!=='boxes'||playing)return;
+ if(!showHits||!showAngles||tool)return;
+ const b=tab==='boxes'&&!playing&&selected();
+ for(const a of z)if(a.b!==b)launchIndicator(a,sign(a.b.side));
+ if(!b||!extendsBox(b)||!b.fx||!visible(b,frame))return;
  const {p,q}=zoneArrow(b,J);aim=q;
  const a=Math.atan2(q.y-p.y,q.x-p.x);
  line(ctx,p,q,'#d4a8ff',2.3);
  ctx.save();ctx.translate(q.x,q.y);ctx.rotate(a);
  ctx.beginPath();ctx.moveTo(7,0);ctx.lineTo(-6,-6);ctx.lineTo(-4,0);ctx.lineTo(-6,6);ctx.closePath();colorPath(ctx,'#e8c8ff');
  ball(ctx,point(0,0),11,'#d991ff25','#dda7ff',1.25);ctx.restore();
- label(ctx,Math.round(b.fx.angle)+'° · '+Math.round(b.fx.power),clamp(q.x,46,W-46),clamp(q.y-18,55,H-39),'#e6c4ff',11,'center');
- if(tests.trace&&b.fx.power){
+ const xs=q.x>=p.x?1:-1;
+ const candidates=[[q.x+xs*60,clamp(q.y,63,H-58)],[q.x,q.y+(q.y<p.y?-27:27)],[q.x-xs*60,q.y],[p.x+xs*72,p.y+29],[p.x-xs*72,p.y+29]];
+ const fits=([x,y])=>x>45&&x<W-45&&y>56&&y<H-53&&Math.hypot(x-p.x,y-p.y)>b.w*scale/2+26;
+ const [x,y]=candidates.find(fits)||[clamp(q.x+xs*60,45,W-45),clamp(q.y,57,H-50)];
+ rect(ctx,x-42,y-10,84,20,'#231830ef','#ac85d4',1,6);
+ label(ctx,Math.round(b.fx.angle)+'° · '+Math.round(b.fx.power),x,y,'#eddaff',11,'center');
+ if(!solo&&visible(b,frame)&&tests.trace&&b.fx.power){
   const v=velocityFor(b.fx,sign(b.side),1,0),pel=J[1-b.side].pelvis;
   for(let step=1;step<56;step++){
    const t=step/35,x=pel.x+v.x*t,y=pel.y+v.y*t+925*t*t*tests.gravity/100;
@@ -5533,7 +5613,7 @@ function arrowAndPrediction(J){
 function pullArrow(d,p){
  const dx=(p.x-d.src.x)*sign(side)*(mirror?-1:1),dy=d.src.y-p.y;
  d.b.fx.angle=(Math.round(Math.atan2(dy,dx)*deg)+360)%360;
- d.b.fx.power=clamp(Math.round((Math.hypot(dx,dy)-27)/.093),0,1500);
+ d.b.fx.power=clamp(Math.round((Math.hypot(dx,dy)-arrowBase(d.b))/.093),0,1500);
 }
 
 // Original 2.0Q mass and joint constraints, driven by directional impulses.
@@ -6064,7 +6144,7 @@ function propZones(p,i,f,j,dir,attacking){
   if(hurt){
     if(b.side!==i||!visible(b,f)||protectedAt(p,i,f,b.anchor))continue
   }else if(!attacking||b.side!==0||!visible(b,f))continue;
-  const a=area(b,[j,j]);a.x=j[b.anchor].x+b.x*dir;zones.push(a)
+  zones.push(area(b,[j,j],dir))
  }
  return zones
 }
@@ -6289,7 +6369,14 @@ function adjust(canvas,context){
 function size(){[W,H]=adjust(cv,ctx);[TW,TH]=adjust(tc,tl);draw()}
 function colorPath(g,fill,stroke,w=1){if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.lineWidth=w;g.strokeStyle=stroke;g.stroke()}}
 function rect(g,x,y,w,h,fill,edge,sw=1,r=0){
- g.beginPath();if(r&&g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h);colorPath(g,fill,edge,sw)
+ g.beginPath();
+ if(r&&g.roundRect)g.roundRect(x,y,w,h,r);
+ else if(r&&w>0&&h>0){
+  r=Math.min(w/2,h/2,r);g.moveTo(x+r,y);
+  g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);
+  g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()
+ }else g.rect(x,y,w,h);
+ colorPath(g,fill,edge,sw)
 }
 function ball(g,p,r,fill,edge,sw=1){g.beginPath();g.arc(p.x,p.y,r,0,tau);colorPath(g,fill,edge,sw)}
 function line(g,p,q,c,w=1){g.beginPath();g.moveTo(p.x,p.y);g.lineTo(q.x,q.y);colorPath(g,null,c,w)}
@@ -6303,7 +6390,7 @@ function fit(all=false){
  zoom=1;pan=point(0,0);cam=null;
  if(all){
    let l=Infinity,r=-Infinity,t=-212,b=12;
-   for(let f=0;f<=doc.frames;f++)for(const j of scene(f))for(const k of Object.keys(joints)){
+   for(let f=0;f<=doc.frames;f++)for(const j of scene(f).filter((_,i)=>!solo||i===side))for(const k of Object.keys(joints)){
      const p=j[k];l=Math.min(l,p.x-26);r=Math.max(r,p.x+26);t=Math.min(t,p.y-25);b=Math.max(b,p.y+18)
    }
    cam={x:(r+l)/2,y:(t+b)/2,w:r-l,h:b-t}
@@ -6349,19 +6436,49 @@ function skeleton(i,j,shadow=false,dir=sign(i)){
  }
 }
 function renderBox(a,selectedNow,contact,muted){
- const p=screen(a),w=a.w*scale,h=a.h*scale,c=contact?'#ffce74':paints[a.b.role];
+ const p=screen(a),w=a.w*scale,h=a.h*scale,c=paints[a.b.role],hurt=a.b.role==='hurt';
  ctx.save();ctx.translate(p.x,p.y);ctx.rotate((mirror?-1:1)*a.angle);ctx.translate(-p.x,-p.y);
- if(muted){ctx.setLineDash([4,3]);ctx.globalAlpha=.61}
- const fill=c+(muted?'05':a.b.role==='hurt'?'16':'53');
- const edge=c+(a.b.role==='hurt'&&!selectedNow&&!contact?'b0':'ff'),sw=selectedNow||contact?2:1.25;
- if(a.round)ball(ctx,p,w/2,fill,edge,sw);else rect(ctx,p.x-w/2,p.y-h/2,w,h,fill,edge,sw,1);
- ctx.setLineDash([]);ctx.globalAlpha=1;
- if(selectedNow){
-  if(a.round){ctx.setLineDash([2,3]);rect(ctx,p.x-w/2,p.y-h/2,w,h,null,c,1);ctx.setLineDash([])}
-  rect(ctx,p.x+w/2-5,p.y+h/2-5,10,10,'#fff',c,1.6,2);
-  ball(ctx,p,2.6,'#fff',c,1.2)
+ if(muted){ctx.setLineDash([4,3]);ctx.globalAlpha=.55}
+ const fill=c+(muted?'08':hurt?(selectedNow?'82':contact?'86':'55'):a.b.role==='hit'?'ac':'94');
+ const edge=hurt?(selectedNow?'#ffffff':'#e0e3e8ad'):c,sw=selectedNow?2:hurt?1.2:1.7;
+ if(a.round){
+   const r=w/2;
+   ball(ctx,p,r,fill,edge,sw);
+   if(contact)ball(ctx,p,r+2.2,null,'#ffdf82',1.65);
+   if(!hurt&&!muted&&r>6)ball(ctx,p,Math.max(1,r-3.5),null,'#ffffff33',1);
+   if(selectedNow){
+     ctx.setLineDash([]);ball(ctx,p,r+1.1,null,'#fff',1);
+     const h=radiusPin(a);
+     line(ctx,p,h,'#ffffffa5',1.4);ball(ctx,h,6.8,'#111c2d','#101923',2);ball(ctx,h,5.8,'#fff',c,2);
+     if(drag?.type==='resize')label(ctx,'r '+round(a.w/2),h.x,h.y+17,'white',12,'center')
+   }
+ }else{
+   const radius=a.radius*scale;
+   rect(ctx,p.x-w/2,p.y-h/2,w,h,fill,edge,sw,radius);
+   if(contact)rect(ctx,p.x-w/2-2,p.y-h/2-2,w+4,h+4,null,'#ffdf82',1.65,radius+2);
+   if(selectedNow){
+    ctx.setLineDash([]);
+    const off=extentPin(a),q=point(p.x+off.x,p.y+off.y);
+    line(ctx,p,q,'#ffffff9e',1.2);
+    ball(ctx,q,6.5,'#fdfdff','#141b23',1.8);
+   }
  }
- ctx.restore();
+ if(selectedNow||!hurt)ball(ctx,p,selectedNow?3.2:2.2,'#fff',c,1.2);
+ ctx.restore()
+}
+function extentPin(a){
+ const inset=a.radius*scale*(1-Math.SQRT1_2);
+ return point(a.w*scale/2-inset,a.h*scale/2-inset)
+}
+function radiusPin(a){
+ const p=screen(a),r=Math.max(25,a.w*scale/2);
+ let t=1.12;
+ if(a.b.fx){
+  const rad=a.b.fx.angle/deg;
+  const facing=Math.atan2(-Math.sin(rad),Math.cos(rad)*sign(a.b.side)*(mirror?-1:1));
+  if(Math.cos(facing-t)>.74)t=2.18
+ }
+ return point(p.x+r*Math.cos(t),p.y+r*Math.sin(t))
 }
 function paint(){
  if(workspace==="spar"||workspace==="simulate"){drawBattle();return}
@@ -6387,24 +6504,31 @@ function paint(){
    }
    ctx.globalAlpha=1
  }
- for(const i of [1-side,side]){
+ for(const i of solo?[side]:[1-side,side]){
    const state=doc.boxes.some(b=>extendsBox(b)&&b.side===i&&visible(b,frame))?'attack':i===1&&marks.some(m=>frame>=m.frame&&frame-m.frame<13)?'hurt':'idle';
    drawActor(i,J[i],sample(i,frame),sign(i),state,frame/60,playing);
  }ctx.restore();
- const z=activeAreas(frame,J),hits=collisions(z),bold=new Set(hits.flatMap(h=>[h.a.b.id,h.b.b.id]));
+ const z=activeAreas(frame,J).filter(a=>!solo||a.b.side===side),hits=collisions(z),bold=new Set(hits.flatMap(h=>[h.a.b.id,h.b.b.id]));
  const selectedBox=tab==='boxes'&&!playing&&selected();
  for(const a of z.sort((a,b)=>(b.b.role==='hurt')-(a.b.role==='hurt'))){
    if(a.b===selectedBox||!(a.b.role==='hurt'?showHurt:showHits))continue;
    renderBox(a,false,bold.has(a.b.id),false)
  }
- if(selectedBox&&(selectedBox.role==='hurt'?showHurt:showHits))renderBox(area(selectedBox,J),true,bold.has(selectedBox.id),!visible(selectedBox,frame));
+ if(selectedBox&&(selectedBox.role==='hurt'?showHurt:showHits))renderBox(area(selectedBox,J),true,bold.has(selectedBox.id),!z.some(a=>a.b===selectedBox));
  if(drag?.type==='draw'){
-  const p=drag.from,q=drag.to,c=paints[tool];rect(ctx,p.x,p.y,q.x-p.x,q.y-p.y,c+'55',c,1.8)
+  const p=drag.from,q=drag.to,c=paints[tool];
+  if(drawForm==='circle'){
+   const r=clamp(dist(p,q)/scale,1,300);ball(ctx,p,r*scale,c+'55',c,2);line(ctx,p,q,'white',1.25);label(ctx,'r '+round(r),q.x,q.y-18,'white',12,'center')
+  }else {const w=Math.abs(q.x-p.x),h=Math.abs(q.y-p.y);rect(ctx,Math.min(p.x,q.x),Math.min(p.y,q.y),w,h,c+'55',c,1.8,drawForm==='rounded'?Math.min(w,h)/2:0)}
  }
- arrowAndPrediction(J);
+ arrowAndPrediction(J,z);
  const hit=hits.find(x=>x.b.b.anchor==='head')||hits[0];
- $('touchLabel').textContent=hit?(hit.a.b.role==='grab'?'GRAB':'HIT')+' · '+jointsLabel(hit.b.b.anchor).toUpperCase():z.some(a=>a.b.role!=='hurt')?'ACTIVE':'';
- $('guide').textContent=playing||H<270||aim?'':tool?'Draw a '+roleName(tool)+' on the stage':tab==='pose'?'Drag a joint to pose · Drag the hips to move':tab==='boxes'?'Drag to move · Pull the white corner to resize':'Drag the grid to pan · Fit to frame the move';
+ const ranges=doc.boxes.filter(b=>extendsBox(b)&&b.side===side&&b.enabled);
+ const phase=!ranges.length?'':frame<Math.min(...ranges.map(b=>b.from))?'STARTUP':frame>Math.max(...ranges.map(b=>b.to??doc.frames))?'RECOVERY':ranges.some(b=>visible(b,frame))?'ACTIVE':'GAP';
+ const data=$('panel').querySelector('.frameData');
+ if(data&&data.dataset.phase!==phase)data.dataset.phase=phase;
+ $('touchLabel').textContent=hit?(hit.a.b.role==='grab'?'GRAB':'HIT')+' · '+jointsLabel(hit.b.b.anchor).toUpperCase():z.some(a=>a.b.role!=='hurt')?'ACTIVE':phase;
+ $('guide').textContent=playing||H<270||aim?'':tool?'Draw a '+roleName(tool)+' on the stage':tab==='pose'?'Drag a joint to pose · Drag the hips to move':tab==='boxes'?'Drag to move · Pull the white handle to resize':'Drag the grid to pan · Fit to frame the move';
 }
 const roleName=r=>({hit:'hitbox',hurt:'hurtbox',grab:'grab box'})[r];
 const jointsLabel=k=>anchors[k]||'Body';
@@ -6444,22 +6568,47 @@ function posePanel(){
  hint('Editing at a new frame adds a key. Move the hip to translate the body. Select Hips to rotate the whole rig.')+
  '<hr>'+section('Air path')+row(btn('jumpTab',doc.arcs[side].enabled?'Edit jump arc':'Add jump arc','accent'))
 }
+function spanSummary(){
+ const groups=[];
+ for(const b of doc.boxes.filter(b=>b.side===side&&b.enabled&&extendsBox(b)).sort((a,b)=>a.from-b.from)){
+  const prev=groups.at(-1),end=b.to??doc.frames;
+  if(prev&&prev.end+1>=b.from)prev.end=Math.max(prev.end,end);
+  else groups.push({start:b.from,end})
+ }
+ if(!groups.length)return '';
+ const a=groups[0].start,e=groups.at(-1).end;
+ const length=groups.reduce((n,g)=>n+g.end-g.start+1,0);
+ const jump=(t,f,x,cls='')=>btn('frameTo-'+f,t+'<b>'+x+'</b>',cls);
+ return '<div class="frameData" data-phase="'+(frame<a?'STARTUP':frame>e?'RECOVERY':groups.some(g=>frame>=g.start&&frame<=g.end)?'ACTIVE':'GAP')+'">'+jump('STARTUP',0,a+'f')+jump('ACTIVE',a,length+'f','live')+jump('RECOVERY',Math.min(doc.frames,e+1),(doc.frames-e)+'f')+'</div>'+
+ '<div class="frameLinks">'+groups.map(g=>btn('frameTo-'+g.start,'F'+g.start+(g.start===g.end?'':'–'+g.end),'hot')).join('')+'</div>'
+}
+function zoneSlider(label,key,v,min,max,step=1,color='#deb7ff'){
+ const hi=key==='radius'?Math.max(50,Math.ceil(v)):max;
+ return '<label class="zoneSlider" style="--tint:'+color+'">'+label+'<input aria-label="'+label+' slider" data-zone-slide="'+key+'" type="range" min="'+min+'" max="'+hi+'" step="'+step+'" value="'+v+'"><input aria-label="'+label+'" data-field="'+key+'" type="number" min="'+min+'" max="'+max+'" step="'+step+'" value="'+round(v)+'"></label>'
+}
 function boxesPanel(){
  const b=selected(),list=doc.boxes.filter(a=>a.side===side);
- let out=section((side?'Partner':'Attacker')+' · draw a shape')+
+ let out=spanSummary()+section((side?'Partner':'Attacker')+' · add a zone')+
  row(...roles.map(r=>btn('draw-'+r,tool===r?'Cancel':'+ '+({hit:'Hit',hurt:'Hurt',grab:'Grab'})[r],tool===r?'armed':r==='hit'?'hot':r==='hurt'?'cool':'gold')))+
- hint(tool?'Drag on the stage to draw. The box follows the nearest joint.':'Choose a box here or tap it on the stage.')+
- sel('Selected box','zone',b?.id,Object.fromEntries(list.map((a,i)=>[a.id,(i+1)+' · '+roleName(a.role)+' / '+anchors[a.anchor]+(!a.enabled?' (off)':!visible(a,frame)?' (outside)':'')])));
- if(!b)return out+row(btn('restoreZones','Default hurtboxes'));
- const offensive=b.role!=='hurt';
- out+=fxPanel(b);out+='<hr><div class="grid">'+sel('Type','b.role',b.role,{hit:'Hitbox',hurt:'Hurtbox',grab:'Grab'})+sel('Shape','b.form',b.form,{rect:'Rectangle',circle:'Circle'})+'</div>'+
- grid(sel('Attach to','b.anchor',b.anchor,anchors),b.form==='rect'?sel('Rotation','b.follow',String(b.follow),{true:'With bone',false:'Fixed'}):'')+
- grid(num('Forward','b.x',b.x,-800,800,.5),num('Down','b.y',b.y,-800,800,.5))+
- grid(num(b.form==='circle'?'Diameter':'Width','b.w',b.w,2,600,.5),b.form==='circle'?'':num('Height','b.h',b.h,2,600,.5))+
- grid(num('From frame','b.from',b.from,0,doc.frames),num('Through frame','b.to',b.to??doc.frames,0,doc.frames))+
+ (tool?'<div class="circleTools">'+btn('mode-circle','Circle',drawForm==='circle'?'accent':'')+btn('mode-rounded','Rounded',drawForm==='rounded'?'accent':'')+btn('mode-rect','Rect',drawForm==='rect'?'accent':'')+'</div>':
+ '<div class="circleTools">'+btn('solo',solo?'Solo ✓':'Solo',solo?'accent':'')+btn('restoreZones','Reset hurtboxes')+'</div>')+
+ (tool?hint(drawForm==='circle'?'Tap for a default circle or drag from center to rim.':'Drag corner to corner.'):'')+
+ '<div class="zoneName">'+sel('Selected box','zone',b?.id,Object.fromEntries(list.map((a,i)=>[a.id,(i+1)+' · '+roleName(a.role)+' / '+anchors[a.anchor]+(a.along!=null?' '+Math.round(a.along*100)+'%':'')+(!a.enabled?' (off)':!visible(a,frame)?' (outside)':'')])) )+'</div>';
+ if(!b)return out;
+ const offensive=extendsBox(b);
+ out+=grid(sel('Shape','b.form',b.form,{rounded:'Rounded',circle:'Circle',rect:'Rectangle'}),b.form==='circle'?sel('Attach to','b.anchor',b.anchor,anchors):sel('Rotation','b.follow',String(b.follow),{true:'With bone',false:'Fixed'}));
+ out+=b.form==='circle'?zoneSlider('Radius','radius',b.w/2,1,300,.25,paints[b.role]):grid(num('Width','b.w',b.w,2,600,.5),num('Height','b.h',b.h,2,600,.5));
+ if(b.form==='rounded')out+=zoneSlider('Round %','roundness',b.roundness??100,0,100,1,'#d1d7de');
+ if(offensive)out+=zoneSlider('Angle °','f.angle',b.fx.angle,0,360)+zoneSlider('Power','f.power',b.fx.power,0,1500);
+ out+=grid(num('From frame','b.from',b.from,0,doc.frames),num('Through frame','b.to',b.to??doc.frames,0,doc.frames))+
  row(btn('startHere','Start here'),btn('endHere','End here'),btn('entire','All frames'))+
  (offensive?grid(num('Damage','b.damage',b.damage,0,999),sel('Attack level','b.level',b.level,zones)):'')+
- row(btn('boxEnable',b.enabled?'Disable':'Enable'),btn('boxCopy','Copy'),btn('boxDelete','Delete','danger'))+row(btn('pinZones','Reuse hurtboxes'),btn('restoreZones','Default zones'));
+ row(btn('boxEnable',b.enabled?'Disable':'Enable'),btn('boxCopy','Copy'),btn('boxDelete','Delete','danger'))+
+ grid(sel('Type','b.role',b.role,{hit:'Hitbox',hurt:'Hurtbox',grab:'Grab'}),b.form==='circle'?'':sel('Attach to','b.anchor',b.anchor,anchors))+
+ (b.along!=null?zoneSlider('Bone %','along',b.along*100,0,100,1,paints[b.role]):'')+
+ grid(num('Forward','b.x',b.x,-800,800,.5),num('Down','b.y',b.y,-800,800,.5))+
+ fxPanel(b)+row(btn('pinZones','Reuse hurtboxes'))+
+ hint('Reset hurtboxes restores rounded limbs and a circular head on both fighters. Reuse hurtboxes applies this layout to new moves.')
  return out
 }
 function movePanel(){
@@ -6515,7 +6664,7 @@ function seek(f){
  pause();frame=clamp(Math.round(f),0,doc.frames);keepFrame();panel();draw()
 }
 function jumpKey(d){seek(d>0?track().find(k=>k.f>frame)?.f??doc.frames:track().filter(k=>k.f<frame).at(-1)?.f??0)}
-function changeSide(i){pause();side=i;tool='';panel(true);draw()}
+function changeSide(i){pause();side=i;tool='';panel(true);if(solo)fit(true);else draw()}
 function changeTab(t){pause();if(workspace!=='edit'&&t!=='test'&&t!=='rig'&&!(workspace==='routes'&&t==='timing'))editMode();tab=t;tool='';panel(true);draw()}
 function shiftKey(k,n){
  if(!k||track().some(z=>z!==k&&z.f===n))return false;
@@ -6524,6 +6673,7 @@ function shiftKey(k,n){
 function setField(key,v){
  pause();
  if(advancedField(key,v))return;
+ if(key==='radius'||key==='along'||key==='roundness'){beforeChange();setTune(selected(),key,v);commit();return}
  if(key==='joint'){joint=v;panel();draw();return}
  if(key==='zone'){
    chosen=v;const b=selected();if(b&&!visible(b,frame))frame=b.from;
@@ -6546,9 +6696,10 @@ function setField(key,v){
    b[n]=n==='follow'?v==='true':v;
    if(n==='anchor'){
      const J=scene(frame),orig=area(historyBack.at(-1).doc.boxes.find(q=>q.id===b.id),J);
-     const newOrigin=J[side][v];
+     delete b.along;const newOrigin=J[side][v];
      b.x=round((orig.x-newOrigin.x)*sign(side));b.y=round(orig.y-newOrigin.y)
    }
+   if(n==='form'&&v==='rounded')b.roundness??=100;
    if(n==='from'&&b.to!=null)b.to=Math.max(v,b.to);
    if(n==='to')b.from=Math.min(v,b.from);
    if(n==='role'){if(v==='hurt')showHurt=true;else showHits=true}
@@ -6567,7 +6718,7 @@ function action(id){
  pause();if(extraAction(id))return;const b=selected();
  if((id==='boxCopy'||id.startsWith('draw-'))&&doc.boxes.length>=256){notice('256 boxes reached. Remove a box first.');return}
  if(id.startsWith('draw-')){
-   tool=tool===id.slice(5)?'':id.slice(5);panel();draw();return
+   tool=tool===id.slice(5)?'':id.slice(5);if(tool)drawForm=drawForms[tool];panel();draw();return
  }
  if(id==='autoFit'){fit(true);return}
  if(['takeoff','apex','land'].includes(id)){seek(doc.arcs[side][{takeoff:'start',apex:'peak',land:'land'}[id]]);return}
@@ -6601,7 +6752,7 @@ function action(id){
    if(id==='entire'){b.from=0;b.to=null}
    if(id==='boxEnable')b.enabled=!b.enabled;
    if(id==='boxDelete')doc.boxes=doc.boxes.filter(q=>q!==b);
-   if(id==='boxCopy'){const n={...b,id:idForBox(),x:b.x+6};doc.boxes.push(n);chosen=n.id}
+   if(id==='boxCopy'){const n={...copy(b),id:idForBox(),x:b.x+6};doc.boxes.push(n);chosen=n.id}
  }
  commit()
 }
@@ -6777,8 +6928,7 @@ function fxPanel(b){
  if(!extendsBox(b))return '';
  enrichBox(b,doc);
  const f=b.fx,g=b.role==='grab';
- return '<hr>'+section('Launch · drag the purple arrow')+
- grid(num('Angle °','f.angle',f.angle,0,360),num('Power','f.power',f.power,0,1500))+
+ return '<hr>'+section('Hit response')+
  sel('Response','f.reaction',f.reaction,reactions)+
  grid(num('Growth %','f.growth',f.growth,0,200),num('Priority','f.priority',f.priority,0,100))+
  grid(num('Stun frames','f.stun',f.stun,0,180),num('Hit stop','f.stop',f.stop,0,30))+
@@ -6848,6 +6998,13 @@ function advancedField(k,v){
  return false
 }
 function extraAction(k){
+ if(k.startsWith('frameTo-')){
+   const f=+k.slice(8),b=doc.boxes.find(a=>a.side===side&&extendsBox(a)&&visible(a,f));
+   if(b)chosen=b.id;
+   seek(f);return true
+ }
+ if(k.startsWith('mode-')){drawForm=k.slice(5);if(tool)drawForms[tool]=drawForm;panel();draw();return true}
+ if(k==='solo'){solo=!solo;panel();fit(true);return true}
  if(k.startsWith('span-')){timing(k.slice(5));return true}
  if(k.startsWith('limb-')){
    const h=rigOptions[side].hidden,n=k.slice(5),i=h.indexOf(n);if(i>=0)h.splice(i,1);else h.push(n);
@@ -6855,7 +7012,11 @@ function extraAction(k){
  }
  const actions={
   resetJoint,quickKey:()=>action('addKey'),safe:safeView,
-  pinZones,restoreZones:()=>{beforeChange();doc.boxes=doc.boxes.filter(extendsBox).concat(defaults(0),defaults(1));addArms(doc);commit()},
+  pinZones,restoreZones:()=>{const kept=doc.boxes.filter(extendsBox),body=addArms({boxes:[...defaults(0),...defaults(1)]}).boxes;
+    if(kept.length+body.length>256){notice('Make space for '+body.length+' hurtboxes first.');return}
+    beforeChange();const old=selected();doc.boxes=kept.concat(body);
+    if(!old||!extendsBox(old))chosen=body.find(b=>b.side===side&&b.anchor===old?.anchor)?.id||body.find(b=>b.side===side)?.id;
+    tool='';showHurt=true;commit();notice('Both fighters now use gray rounded hurtboxes. Undo restores the previous layout.')},
   rigReset:()=>{Object.assign(rigOptions[side],{build:7,style:side?5:2,mode:'Skeleton',alpha:100,overlay:false,hidden:[],mood:'auto',suit:side?5:1,look:0,hair:0});refresh()},
   freeze:()=>{freezeArt=!freezeArt;panel();draw()},bonesOver:()=>{rigOptions[side].overlay=!rigOptions[side].overlay;panel();draw()},
   gripMode:()=>{beforeChange();const f=selected().fx;f.followGrip=!f.followGrip;commit()},
@@ -6947,7 +7108,14 @@ function drawBattle(){
  ctx.save();ctx.translate(origin.x,origin.y);ctx.scale(mirror?-scale:scale,scale);
  for(const c of f.c)drawActor(c.i,c.j,c.p,c.dir,({move:'attack',rag:'ragdoll',block:'guard',held:'hurt',hurt:'hurt'})[c.state]||'idle',f.clock/60,battlePlaying);
  ctx.restore();
- for(const c of f.c)for(const z of c.zones)if(z.b.role==='hurt'?showHurt:showHits)renderBox(z,false,false,false);
+ const touched=new Set();
+ for(const c of f.c)for(const z of c.zones)if(extendsBox(z.b))for(const h of f.c[1-c.i].zones){
+  if(h.b.role==='hurt'&&overlaps(z,h)){touched.add(z);touched.add(h)}
+ }
+ for(const role of ['hurt','hit','grab'])if(role==='hurt'?showHurt:showHits){
+  for(const c of f.c)for(const z of c.zones)if(z.b.role===role)renderBox(z,false,touched.has(z),false)
+ }
+ for(const c of f.c)for(const z of c.zones)launchIndicator(z,c.dir);
  for(const c of f.c){
    const x=c.i?W-12:12,w=Math.max(35,W*.5-52);
    const hp=Math.max(0,c.hp/tests.hp);
@@ -7036,7 +7204,7 @@ function poseDrag(d,pointerPos){
 }
 function nearest(at,js,sideOnly=false){
  let best=null;
- for(const i of sideOnly?[side]:[side,1-side])for(const key in joints){
+ for(const i of sideOnly||solo?[side]:[side,1-side])for(const key in joints){
    const d=dist(screen(js[i][key]),at)+(i===side?0:3);
    if(!best||d<best.d)best={i,key,d}
  }
@@ -7045,7 +7213,8 @@ function nearest(at,js,sideOnly=false){
 function hitArea(a,p,pad=0){
  const q=screen(a);
  const delta=rotate(point(q.x-p.x,q.y-p.y),a.angle*(mirror?1:-1));
- return a.round?dist(q,p)<=a.w*scale/2+pad:Math.abs(delta.x)<=a.w*scale/2+pad&&Math.abs(delta.y)<=a.h*scale/2+pad
+ const r=a.radius*scale;
+ return coreDist2(delta.x,delta.y,a.w*scale/2-r,a.h*scale/2-r)<=(r+pad)**2+1e-8
 }
 cv.onpointerdown=e=>{
  if(e.button!==0||workspace!=='edit'||touchStart(e,cv)||drag)return;e.preventDefault();cv.setPointerCapture(e.pointerId);pause();
@@ -7055,16 +7224,16 @@ cv.onpointerdown=e=>{
    if(aim&&dist(at,aim)<20&&!tool){Object.assign(drag,{type:'arrow',src:zoneArrow(selected(),J).p,b:selected()});return}
    if(tool){Object.assign(drag,{type:'draw',to:at});return}
    const b=selected(),s=b&&(b.role==='hurt'?showHurt:showHits)&&area(b,J);
-   const d=s&&rotate(point(s.w*scale/2,s.h*scale/2),s.angle*(mirror?-1:1));
-   const corner=s&&point(sx(s.x)+d.x,sy(s.y)+d.y);
-   const resize=corner&&dist(corner,at)<(e.pointerType==='touch'?15:9);
-   let zone=resize?s:activeAreas(frame,J).filter(a=>(a.b.role==='hurt'?showHurt:showHits)&&hitArea(a,at,4)).sort((a,b)=>{
-    const score=x=>(x.b.id===chosen?-18:0)+(x.b.side===side?0:8)+dist(screen(x),at);
+   const d=s&&rotate(extentPin(s),s.angle*(mirror?-1:1));
+   const corner=s&&(s.round?radiusPin(s):point(sx(s.x)+d.x,sy(s.y)+d.y));
+   const resize=corner&&dist(corner,at)<(e.pointerType==='touch'?16:10)&&dist(screen(s),at)>Math.min(9,dist(screen(s),corner)*.48);
+   let zone=resize?s:activeAreas(frame,J).filter(a=>(!solo||a.b.side===side)&&(a.b.role==='hurt'?showHurt:showHits)&&hitArea(a,at,4)).sort((a,b)=>{
+    const score=x=>(x.b.id===chosen?-3:0)+(x.b.side===side?0:3)+(extendsBox(x.b)?-4:0)+dist(screen(x),at);
     return score(a)-score(b)
    })[0];
    if(!zone&&s&&hitArea(s,at,3))zone=s;
    if(zone){
-     const b=zone.b;side=b.side;chosen=b.id;Object.assign(drag,{type:resize?'resize':'movebox',b,initial:{...b}});panel();draw()
+     const b=zone.b;side=b.side;chosen=b.id;Object.assign(drag,{type:resize?'resize':'movebox',b,center:screen(zone),initial:{...b}});panel();draw()
    }
  }else if(tab==='pose'){
    const near=nearest(at,J);
@@ -7090,8 +7259,12 @@ cv.onpointermove=e=>{
  if(d.type==='resize'){
    const delta=rotate(point(dx,dy),area(d.b,scene(frame)).angle*(mirror?1:-1));
    d.b.w=round(clamp(d.initial.w+delta.x*2/scale,2,600));d.b.h=round(clamp(d.initial.h+delta.y*2/scale,2,600));
-   if(d.b.form==='circle')d.b.w=round(clamp(d.initial.w+(dx+dy)/scale,2,600))
+   if(d.b.form==='circle'){
+     const deltaR=(dist(d.center,p)-dist(d.center,d.from))/scale;
+     d.b.h=d.b.w=round(clamp(d.initial.w+deltaR*2,2,600))
+   }
  }
+ if(d.type==='arrow'||d.type==='resize')syncTune(d.b);
  draw()
 };
 function endStage(e){
@@ -7104,11 +7277,13 @@ function endStage(e){
  }
  if(d.type==='draw'&&e.type!=='pointercancel'){
     beforeChange();
-    const a=world(d.from),b=world(d.to),p=mix(a,b,.5),J=scene(frame),near=nearest(screen(p),J,true);
+    const a=world(d.from),b=world(d.to),p=drawForm==='circle'?a:mix(a,b,.5),J=scene(frame),near=nearest(screen(p),J,true);
     const pt=J[side][near.key];
-    const box=createBox(side,tool,near.key,frame,tool==='hurt'?null:Math.min(frame+5,doc.frames),{
+    const dia=round(clamp(d.moved?dist(a,b)*2:28,2,600));
+    const box=createBox(side,tool,near.key,tool==='hurt'?0:frame,tool==='hurt'?null:Math.min(frame+5,doc.frames),{
+      form:drawForm,roundness:drawForm==='rounded'?100:undefined,
       x:round(clamp((p.x-pt.x)*sign(side),-800,800)),y:round(clamp(p.y-pt.y,-800,800)),
-      w:round(clamp(d.moved?Math.abs(a.x-b.x):28,3,600)),h:round(clamp(d.moved?Math.abs(a.y-b.y):24,3,600))
+      w:drawForm==='circle'?dia:round(clamp(d.moved?Math.abs(a.x-b.x):28,3,600)),h:drawForm==='circle'?dia:round(clamp(d.moved?Math.abs(a.y-b.y):24,3,600))
     });
     if(tool==='hurt')showHurt=true;else showHits=true;
     doc.boxes.push(box);chosen=box.id;tool='';commit(true);notice('Attached to '+anchors[near.key].toLowerCase());return
@@ -7117,8 +7292,24 @@ function endStage(e){
 }
 cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=endStage;
 $('panel').addEventListener('click',e=>{const b=e.target.closest('button');if(b?.dataset.act)action(b.dataset.act)});
+function setTune(b,k,v){
+ if(k==='radius')b.w=b.h=round(v*2);
+ else if(k==='along')b.along=v/100;
+ else if(k==='roundness')b.roundness=v;
+ else b.fx[k.slice(2)]=v
+}
+function syncTune(b){
+ for(const el of $('panel').querySelectorAll('[data-zone-slide]')){
+    const key=el.dataset.zoneSlide,value=key==='radius'?b.w/2:key==='roundness'?(b.roundness??100):key==='along'?b.along*100:b.fx[key.slice(2)];
+    el.value=el.nextElementSibling.value=round(value)
+ }
+}
 $('panel').addEventListener('input',e=>{
  const el=e.target;
+ if(el.dataset.zoneSlide){
+   if(!slider){beforeChange();slider=el}
+   setTune(selected(),el.dataset.zoneSlide,+el.value);el.nextElementSibling.value=el.value;draw();return
+ }
  if(el.dataset.slide!=null){
    if(!slider){beforeChange();slider=el}
    const n=+el.dataset.slide,p=sample(side,frame);
@@ -7176,6 +7367,7 @@ function validate(raw){
  for(const b of p.boxes){
    check(typeof b.id==='string'&&/^[a-zA-Z0-9-]{1,80}$/.test(b.id)&&!ids.has(b.id));ids.add(b.id);
    check([0,1].includes(b.side)&&roles.includes(b.role)&&formats.includes(b.form)&&Object.hasOwn(anchors,b.anchor)&&typeof b.enabled==='boolean');
+   check(b.roundness==null||finite(b.roundness,0,100));
    check(finite(b.w,2,600)&&finite(b.h,2,600)&&finite(b.x)&&finite(b.y)&&finite(b.damage,0,999)&&zones.includes(b.level)&&validFrame(b.from)&&(b.to==null||validFrame(b.to)&&b.to>=b.from))
  }
  check(typeof p.id==='string'&&/^[a-z0-9]+-[a-z0-9]+$/.test(p.id));return transferCheck(p)
@@ -7190,7 +7382,7 @@ function saveMove(duplicate=false){
  }catch{notice('Browser storage is full or unavailable. Use Export.');return false}
 }
 function openDoc(p,f=0){
- switchWorkspace('edit');zoomTime=1;windowPan=0;doc=extend(p);frame=clamp(f,0,p.frames);side=0;tab='pose';tool='';joint='haF';chosen=p.boxes.find(b=>b.side===0&&b.role!=='hurt')?.id;
+ switchWorkspace('edit');zoomTime=1;windowPan=0;doc=extend(p);frame=clamp(f,0,p.frames);side=0;tool='';joint='haF';chosen=p.boxes.find(b=>b.side===0&&b.role!=='hurt')?.id;tab=chosen?'boxes':'pose';solo=false;
  historyFwd=[];historyBack=[];dirty=!shelf[p.id];showHurt=showHits=true;mirror=ghost=false;
  refresh(true);fit(true);saveDraft()
 }
@@ -7211,7 +7403,7 @@ function compiled(){
   return {side:i,keys,root}
  });
  return {target:'Beat_Em_Up_2.0Q',reference:rig.D,fps:60,dur:doc.frames/60,
-  instructions:'ATK.keys times in seconds after speedUp. Use solveFK at x = start, pose.hx positive forward. root entries are [frame, z lift from grounded FK, clockwise rotation radians around pelvis in local facing]. Use signed z. Apply roll times face to joints and toe directions. Side 0 faces right, 1 faces left. Editable source is in move. Tracks use move.channels order. Box centers use rotated anchor plus X forward and Y down. Rectangle follow=true rotates its positive Y axis along the named bone pair. Circle diameter is w. Both frame endpoints included, null end follows duration. Contact list is for the recorded pair only.',
+  instructions:'ATK.keys times in seconds after speedUp. Use solveFK at x = start, pose.hx positive forward. root entries are [frame, z lift from grounded FK, clockwise rotation radians around pelvis in local facing]. Use signed z. Apply roll times face to joints and toe directions. Side 0 faces right, 1 faces left. Editable source is in move. Tracks use move.channels order. Box centers use rotated anchor plus X forward and Y down. Rectangle follow=true rotates its positive Y axis along the named bone pair. Circle diameter is w. For rounded, the corner radius is min(w,h) times (roundness ?? 100) / 200. Both rect and rounded follow the same bone transforms. When along is present use linear interpolation of bones[anchor] at that fraction before X/Y offset. Otherwise upperF, lowerF, upperB and lowerB are bone midpoints. Both frame endpoints included, null end follows duration. Contact list is for the recorded pair only.',
   bones,anchors:{ribs:['neck','pelvis',.31],waist:['neck','pelvis',.8],thighF:['pelvis','knF',.5],thighB:['pelvis','knB',.5],shinF:['knF','anF',.5],shinB:['knB','anB',.5],origin:'start at floor'},
   tracks,contacts:contacts()}
 }
@@ -7245,10 +7437,10 @@ function showTemplates(){
  templates.map((m,i)=>'<div class="item"><button class="open" data-sample="'+i+'"><span>'+String(i+1).padStart(2,'0')+'  '+esc(m.name)+'</span><small>'+m.kind+'</small></button></div>').join(''))
 }
 function help(){
- dialog('Move Studio · 2.0R','<p><b>Test a move</b> Simulate previews contact and follow-through. Sparring supports hands-on tests or CPU duels. Use the Test tab to select the opponent. Tap Test in a fight or press T.</p><p><b>Boxes</b> Drag the purple arrow to set the launch vector. For throws use Hybrid in Move, a grab box, partner keys and a release marker. Timing adds cancels, immunity and events. Combo tree runs a selected route.</p><p><b>Touch</b> Pinch the stage or timeline to zoom. Long press a joint for actions, double tap to reset. Render changes only the selected fighter. Esc switches both to skeletons.</p><p><b>1 · Start</b> Use + for a blank move or Library for a template. Both fighters have head and body hurtboxes.</p>'+
+ dialog('Move Studio · 2.0T','<p><b>Box controls</b> Choose + Hit, + Hurt or + Grab, then draw a shape. Drag circles from the center and rectangles from corner to corner. Round % at 100 gives a capsule with semicircular ends. Pull the white handle to resize, the purple arrow for angle and power. Gray zones receive hits, red zones deal damage and amber zones grab. Gold outlines mark overlaps. Solo hides the other fighter for inspection.</p><p><b>Test a move</b> Simulate previews contact and follow-through. Sparring supports hands-on tests or CPU duels. Use the Test tab to select the opponent. Tap Test in a fight or press T.</p><p><b>Boxes</b> Drag the purple arrow to set the launch vector. For throws use Hybrid in Move, a grab box, partner keys and a release marker. Timing adds cancels, immunity and events. Combo tree runs a selected route.</p><p><b>Touch</b> Pinch the stage or timeline to zoom. Long press a joint for actions, double tap to reset. Render changes only the selected fighter. Esc switches both to skeletons.</p><p><b>1 · Start</b> Use + for a blank move or Library for a template. Both fighters have head and body hurtboxes.</p>'+
  '<p><b>2 · Pose</b> Scrub the ruler to a frame. Drag a hand or foot to bend its chain, or a knee or elbow to rotate it. Drag the hips to translate, the shoulders to lean or the head to tilt. Each edit creates a key. Use the joint menu for overlapping joints. Hips → Turn rotates the full rig.</p>'+
  '<p><b>3 · Time</b> Drag a diamond or change Frame to retime a key. Blend affects the transition out of that key. Copy and paste poses between frames or fighters. Drag empty stage space to pan. Fit shows the whole move.</p>'+
- '<p><b>4 · Boxes</b> Pink is attack, blue is vulnerable, amber is grab or contact. Tap + Hit then drag a shape. Edit its attachment, size and timing below. Drag the edges of a box span to retime it. The target button jumps to the next overlap. A head circle follows each head.</p>'+
+ '<p><b>4 · Boxes</b> Red is attack, gray is vulnerable, amber is grab. Startup counts frames before the first active frame. Active sums the attack windows. Recovery begins after the last one. Tap + Hit then drag a shape. Edit its attachment, size and timing below. Drag the edges of a box span to retime it. The target button jumps to the next overlap. A head circle follows each head.</p>'+
  '<p><b>5 · Throws and jumps</b> Key the partner on track B. Add a grab to A and set the release frame in Move. Enable an arc for either track to add travel and lift. Set impact values for integration. Edit plays your authored motion. Simulate uses your selected reaction mode.</p>'+
  '<p><b>6 · Save</b> Save stores a named move here. Export downloads an editable .move.json file with game data. Reopen it from Library → Import JSON.</p>'+
  '<p>Space plays. Arrows step frames. K adds a key. C jumps to contact. Ctrl or ⌘ with Z undoes, S saves and Shift+Z redoes.</p>')
@@ -7313,6 +7505,7 @@ bind({
  loop:()=>{looping=!looping;press('loop',looping)},
  addKey:()=>action('addKey'),remove:()=>action('remove'),
  hits:()=>{showHits=!showHits;press('hits',showHits);paint()},hurts:()=>{showHurt=!showHurt;press('hurts',showHurt);paint()},
+ vectors:()=>{showAngles=!showAngles;press('vectors',showAngles);paint()},
  ghost:()=>{ghost=!ghost;press('ghost',ghost);paint()},mirror:()=>{mirror=!mirror;press('mirror',mirror);paint()},
  plus:()=>{zoom=Math.min(6,zoom*1.22);paint()},minus:()=>{zoom=Math.max(.23,zoom/1.22);paint()},fit:()=>fit(true)
 });
