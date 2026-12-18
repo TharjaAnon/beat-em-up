@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Move Studio · 2.0T</title>
+<title>Move Studio · 2.0U</title>
 <style>
 :root{color-scheme:dark;--base:#0c1016;--bar:#141921;--panel:#171d26;--light:#222a36;--border:#303946;--dim:#a4b1c3;--ink:#eff4fc;--a:#68efc6;--b:#ff986d;--hit:#ff303a;--hurt:#c4c6cc;--grab:#ffbd48;--mono:ui-monospace,"SFMono-Regular",Consolas,monospace;--owner:var(--a)}
 *{box-sizing:border-box}
@@ -176,6 +176,56 @@ dialog h2{margin:0;font-size:19px}
 #panel .frameLinks{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:9px}
 #panel .frameLinks button{font:11px var(--mono);padding:2px 7px;min-height:30px}
 #panel .hot{color:#ff828e}
+
+#view #handTools{position:absolute;left:10px;top:69px;display:grid;gap:5px;padding:6px;background:#111922ed;border:1px solid #354655;border-radius:10px;min-width:84px;max-width:104px;box-shadow:0 4px 16px #070c1238}
+#view #handTools.other{right:10px;left:auto}
+#handTools b{color:#c9d5e5;font:600 11px var(--mono);text-align:center;padding:3px}
+#view #handTools button{min-height:35px;padding-inline:6px}
+#handTools [data-spot="quickHit"]{color:#ffa0ac}
+#handTools [data-spot="quickGrab"]{color:#ffcb82}
+#handTools,#previewCard{touch-action:none}
+#view #handTools[hidden],#previewCard[hidden]{display:none}
+#panel .landing{margin:0 0 10px;border:1px solid #33475a;border-radius:10px;padding:10px 9px 0;background:#141b24}
+#panel .landing strong{font-size:13px}
+#panel .landing small{font:11px var(--mono);color:#c3cfdd}
+#panel button.isPinned,#view #pinCurrent[aria-pressed=true]{background:#1a3d38;color:#8cf7d7;border-color:#398975}
+#panel .pinRow{margin-top:8px}
+#poseStatus{font:11px var(--mono);color:#92cfc0;margin:3px 0;line-height:1.48}
+#poseStatus.warn{color:#ffbd81}
+#panel .wheelBlock{border-radius:10px;border:1px solid #3a384f;background:#131923;display:flex;align-items:center;padding:7px;gap:8px;margin-block:10px}
+.wheelBlock #wheel{flex:1;max-width:146px;min-width:0;height:auto;aspect-ratio:1;cursor:crosshair;touch-action:none}
+.wheelBlock>div{min-width:91px;text-align:center;display:grid;gap:9px}
+.wheelBlock small{font:10px var(--mono);color:#a8b5d1}
+#wheelRead{color:#debfff;font:600 13px var(--mono)}
+#panel .wheelBlock button{font-size:12px;padding-inline:6px}
+#starters{display:grid;grid-template-columns:repeat(auto-fit,minmax(98px,1fr));gap:7px;margin-top:12px}
+#starters button{display:grid;gap:0;font-size:12px;min-height:110px;padding:5px 2px;justify-items:center}
+#starters canvas{width:100px;height:83px;touch-action:pan-y}
+#starters button:hover{border-color:#77efcf}
+#previewCard{position:absolute;right:9px;top:70px;background:#0d121cf5;border:1px solid #43546e;border-radius:10px;width:clamp(137px,14vw,188px);overflow:hidden;box-shadow:0 8px 23px #0004}
+#previewHead{display:flex;align-items:center;gap:6px;font:11px var(--mono);padding-left:8px;background:#212b39;color:#a8bad2;cursor:move}
+#previewHead strong{color:#81edd0}
+#view #closeMini{margin-left:auto;min-height:26px;font-size:17px;padding:1px 7px}
+#previewCanvas{width:100%;height:auto}
+#worktabs button#miniToggle[aria-pressed=true]{color:#95f0d8}
+body.testing #miniToggle,body.testing #impactQuick{display:none}
+@media(max-width:910px){#worktabs{overflow-x:auto;scrollbar-width:none}#worktabs button{flex-shrink:0}}
+@media(max-height:660px),(max-width:600px){
+ #view #handTools{top:45px;min-width:60px;padding:3px;gap:3px}
+ #view #handTools button{min-height:27px;font-size:11px}
+ #handTools b{display:none}#previewCard{top:44px;width:120px}
+ #poseStatus{font-size:10px}
+}
+
+#panel{container-type:inline-size}
+@container (min-width:530px){
+ .uSplit{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+ .uSplit>div+div{padding-left:16px;border-left:1px solid #354458}
+ #panel .wheelBlock #wheel{max-width:160px}
+}
+@media(max-width:420px){#worktabs button{padding-inline:4px}#worktabs #quickTest{display:none}body.testing #worktabs #quickTest{display:inline-flex}}
+#view #handTools.other:not([hidden])~#previewCard:not([hidden]){top:auto;bottom:58px}
+
 </style><style>
 :root{--dock:242px;--left:222px;--right:308px}
 header{height:55px;gap:6px;padding-inline:12px}
@@ -332,7 +382,7 @@ body.hideTool main{--right:0px}
 </style></head>
 <body>
 <header>
-<div class="logo"><svg viewBox="0 0 30 30"><path d="M4 23 13 6l13 17H4L20 12"/><g fill="#141921"><circle cx="13" cy="6" r="3.4"/><circle cx="4" cy="23" r="3"/><circle cx="26" cy="23" r="3"/></g></svg>Move Studio <span class="brandTag">2.0T</span></div>
+<div class="logo"><svg viewBox="0 0 30 30"><path d="M4 23 13 6l13 17H4L20 12"/><g fill="#141921"><circle cx="13" cy="6" r="3.4"/><circle cx="4" cy="23" r="3"/><circle cx="26" cy="23" r="3"/></g></svg>Move Studio <span class="brandTag">2.0U</span></div>
 <i class="divider"></i>
 <input id="name" aria-label="Move name" title="Rename your move" maxlength="70" placeholder="Untitled move">
 <span id="saved" class="mid">Draft</span>
@@ -343,7 +393,7 @@ body.hideTool main{--right:0px}
 </header>
 <nav id="worktabs"><button id="showLibrary" title="Move browser" data-icon="book"></button>
 <button data-work="edit">Edit</button><button data-work="simulate">Simulate</button><button data-work="spar">Sparring</button><button data-work="routes">Combo tree</button>
-<button id="quickTest" class="right" title="Run your current move">Test<span class="word">move</span></button>
+<button id="miniToggle" class="right" title="Loop a second skeleton view">Preview</button><button id="impactQuick" title="Start 7 frames before contact">Impact</button><button id="quickTest" title="Run your current move">Test<span class="word">move</span></button>
 <button id="hideArt" title="Privacy • Esc"><svg viewBox="0 0 24 24"><path d="M12 2 4 5v7q0 6 8 10 8-4 8-10V5zM8 12l3 3 5-6"/></svg><span class="mid">Skeletons</span></button>
 <button id="toolsToggle" data-icon="tune" title="Toggle inspector"></button></nav>
 <main><div id="wing"></div>
@@ -365,7 +415,7 @@ body.hideTool main{--right:0px}
 <button class="ico" id="plus" title="Zoom in" data-icon="plus"></button>
 <button class="ico" id="help" title="How to use Move Studio" data-icon="help"></button>
 </div>
-<div id="routeGraph" hidden></div><div id="guide"></div>
+<div id="handTools" hidden><b id="jointName"></b><button data-spot="quickHit">+ Hit</button><button data-spot="quickGrab">+ Grab</button><button id="pinCurrent">Pin</button></div><div id="previewCard" hidden><div id="previewHead"><strong>LOOP</strong><span id="miniFrame"></span><button id="closeMini" aria-label="Close preview">×</button></div><canvas width="380" height="234" id="previewCanvas"></canvas></div><div id="routeGraph" hidden></div><div id="guide"></div>
 <div id="viewBottom" class="row">
 <button id="hits"><i class="swatch" style="color:var(--hit)"></i>Hitboxes</button>
 <button id="hurts"><i class="swatch" style="color:var(--hurt)"></i>Hurtboxes</button>
@@ -547,20 +597,22 @@ function demo(){
  p.boxes.push(createBox(0,'hit','anF',15,21,{damage:18,w:33,h:33,level:'high',x:4}));
  p.launch='head';p.up=290;p.force=380;p.release=16;return p
 }
-let doc=demo(),frame=16,side=0,joint='anF',chosen=doc.boxes.at(-1).id,tab='boxes',tool='',clip=null;
+let doc=demo(),frame=16,side=0,joint='anF',chosen=doc.boxes.at(-1).id,tab='pose',tool='',clip=null;
 let playing=false,looping=true,showHits=true,showHurt=true,ghost=false,mirror=false,zoom=1,pan=point(0,0),scale=1,origin=point(0,0),cam=null;
 let historyBack=[],historyFwd=[],shelf={},dirty=true,pendingSave,toastTimer;
-const storage='beu-move-studio-t2',draftKey=storage+'-draft';
+const storage='beu-move-studio-u2',draftKey=storage+'-draft';
 const track=()=>doc.tracks[side],keyAt=()=>track().find(k=>k.f===frame),selected=()=>doc.boxes.find(b=>b.side===side&&b.id===chosen);
 function tween(type,u){return type==='Hold'?0:type==='Smooth'?u*u*(3-2*u):type==='Ease in'?u*u:type==='Ease out'?1-(1-u)*(1-u):u}
-function sample(i,f){
- const t=doc.tracks[i];let k=t.findIndex(v=>v.f>=f);
+function sample(i,f){return interp(doc,i,f)}
+function interp(m,i,f){
+ const t=m.tracks[i];let k=t.findIndex(v=>v.f>=f);
  if(k<0)return t.at(-1).p.slice();if(k===0||t[k].f===f)return t[k].p.slice();
- const a=t[k-1],b=t[k],u=tween(a.e,(f-a.f)/(b.f-a.f));
+ const a=t[k-1],b=t[k],u=easeU(m,a.e,(f-a.f)/(b.f-a.f));
  return a.p.map((v,j)=>lerp(v,b.p[j],u))
 }
 function put(i,f,p,e){
  const list=doc.tracks[i],k=list.find(k=>k.f===f);
+ if(doc.assist?.limits)p=limitBends(p.slice());
  if(k){k.p=p.slice();if(e)k.e=e;return k}
  const before=list.filter(k=>k.f<f).at(-1),a=blankKey(f,p,e||before?.e||'Smooth');
  list.push(a);list.sort((a,b)=>a.f-b.f);return a
@@ -581,6 +633,7 @@ function solveRig(i,p,x,dir){
   q.x=x*c-y*s+(toe?0:o.x);q.y=x*s+y*c-(toe?0:p[1])
  }
  j.ribs=mix(j.neck,j.pelvis,.31);j.waist=mix(j.neck,j.pelvis,.8);j.origin=point(x-dir*p[0],0);
+ for(const k of ['F','B'])if(j['an'+k].y>=-d.foot-.02)j['toe'+k]=point(dir,0);
  for(const a of ['F','B']){j['thigh'+a]=mix(j.pelvis,j['kn'+a],.5);j['shin'+a]=mix(j['kn'+a],j['an'+a],.5)}
  return extendJoint(j)
 }
@@ -594,9 +647,7 @@ function arcAt(i,f){
  const t=f<peak?(peak-f)/(peak-start):(f-peak)/(land-peak);
  return [travel*(f-start)/(land-start),height*(1-t*t)]
 }
-function animated(i,f,p=sample(i,f)){
- const v=p.slice(),a=arcAt(i,f);v[0]+=a[0];v[1]+=a[1];return v
-}
+function animated(i,f,p=sample(i,f)){return resolvePose(doc,i,f,p,i)}
 const scene=f=>[solve(0,animated(0,f)),solve(1,animated(1,f))];
 const visible=(b,f)=>b.enabled&&b.from<=f&&(b.to==null||b.to>=f);
 const bones={upperF:["neck","elF"],lowerF:["elF","haF"],upperB:["neck","elB"],lowerB:["elB","haB"],thighF:['pelvis','knF'],thighB:['pelvis','knB'],shinF:['knF','anF'],shinB:['knB','anB'],ribs:['neck','pelvis'],waist:['neck','pelvis'],pelvis:['neck','pelvis'],neck:['neck','pelvis'],head:['head','neck'],haF:['elF','haF'],haB:['elB','haB'],elF:['neck','elF'],elB:['neck','elB'],knF:['pelvis','knF'],knB:['pelvis','knB'],anF:['knF','anF'],anB:['knB','anB']};
@@ -5391,7 +5442,7 @@ const named=(list)=>Object.fromEntries(list.map((n,i)=>[String(i),n]));
 const tests={pattern:'Standing',counter:0,tech:0,hp:200,weight:100,inf:true,auto:true,gravity:100,wall:false,trace:true,path:true,slot:'Punch',range:0,delay:0};
 const modes=['Automatic','Hybrid','Manual'],reactions=['Auto','Flinch','Stagger','Crumple','Launcher','Knockdown','Sweep','Spike','Wall splat'];
 const windows=['Punch','Kick','Throw','Jump','Guard'],conditions=['Hit','Block','Miss','Always'],triggers=['Contact','Release','Floor','Wall','Frame'];
-const trackInfo={Punch:'#65e3bd',Kick:'#91bbff',Throw:'#efbc78',Jump:'#cb95ff',Guard:'#a2b9cb',Invulnerable:'#dbadfc',Release:'#ffa958',Impact:'#ff789d'};
+const trackInfo={Front:'#eaf3ff',Rear:'#bccedf',Pin:'#9bdafa',Punch:'#65e3bd',Kick:'#65e3bd',Throw:'#65e3bd',Jump:'#65e3bd',Guard:'#65e3bd',Invulnerable:'#dbadfc',Release:'#ffa958',Impact:'#ff789d'};
 let extraTracks=true,openTracks=new Set(['Punch','Kick']),windowId=null,freezeArt=false,ghostLevel=.18;
 const drawForms={hit:'circle',grab:'circle',hurt:'rounded'};
 let showAngles=true,solo=false,drawForm='circle';
@@ -5407,6 +5458,8 @@ function enrichBox(b,p){
   damageAt:g?'Release':'Contact',at:p.release,inherit:g?50:0,grip:'haF',lockTo:'pelvis',ox:0,oy:0,rotate:0,followGrip:false,lag:0, ...b.fx}
 }
 function extend(p){
+ p.assist??={limits:true,balance:false,smooth:0};
+ lockedBody(p);
  p.response??=p.kind==='Throw'?'Hybrid':'Automatic';
  p.windows??=[];p.binding??=kindFor(p);
  p.landLag??=0;p.events??=true;p.attackEnd??=p.frames;
@@ -5427,22 +5480,14 @@ function extendJoint(j){
  }
  j.ribs=mix(j.neck,j.pelvis,.31);j.waist=mix(j.neck,j.pelvis,.8);return j
 }
-function defaultZones(p){
- addArms(p);
- try{const saved=JSON.parse(localStorage.getItem('ms-t-zones'));
- if(saved?.length){let q=copy(p);q.boxes=q.boxes.filter(extendsBox).concat(saved.map(b=>({...b,from:0,to:null,id:id()})));validate(q);p.boxes=q.boxes}}catch{}
- return extend(p)
-}
-function pinZones(){
- const zones=doc.boxes.filter(b=>b.role==='hurt');
- try{localStorage.setItem('ms-t-zones',JSON.stringify(zones));notice('New moves will use these hurtboxes for the full timeline.')}catch{notice('Storage unavailable')}
-}
+function defaultZones(p){return extend(p)}
 const uid=()=>id();
 function newWin(type,start=frame,end=Math.min(doc.frames,start+7)){
  return {id:uid(),type,from:start,to:['Release','Impact'].includes(type)?start:end,side:buttonsOf(type)?0:side,
  condition:'Hit',target:'',blend:3,buffer:6,limit:1,damage:0,stop:3,mask:'All'}
 }
 function timing(type){
+ if(['Front','Rear','Pin'].includes(type)){togglePins([type==='Front'?'anF':type==='Rear'?'anB':joint],true);return}
  beforeChange();const w=newWin(type);doc.windows.push(w);windowId=w.id;hiddenLanes.delete(type);openTracks.add(type);extraTracks=true;tab='timing';
  if(type==='Release'){doc.response='Hybrid';doc.release=frame}
  commit(true);revealTrack(type)
@@ -5477,11 +5522,13 @@ function protectedAt(p,i,f,anchor){
 }
 function transferCheck(p){
  extend(p);
+ check(typeof p.assist.limits==='boolean'&&typeof p.assist.balance==='boolean'&&Number.isFinite(p.assist.smooth)&&p.assist.smooth>=0&&p.assist.smooth<=100);
  check(modes.includes(p.response)&&windows.includes(p.binding)&&Number.isInteger(p.landLag)&&p.landLag>=0&&p.landLag<=90&&Array.isArray(p.windows)&&p.windows.length<=160);
  for(const b of p.boxes)check(b.along==null||Number.isFinite(b.along)&&b.along>=0&&b.along<=1&&Object.hasOwn(bones,b.anchor));
  const seen=new Set();
  for(const w of p.windows){
   check(typeof w.id==='string'&&w.id===clean(w.id)&&w.id.length<100&&!seen.has(w.id));seen.add(w.id);
+  if(pinType(w))check(Object.hasOwn(joints,w.joint)&&Number.isFinite(w.x)&&Number.isFinite(w.y)&&Math.abs(w.x)<5000&&Math.abs(w.y)<5000);
   check(Object.hasOwn(trackInfo,w.type)&&[0,1].includes(w.side)&&Number.isInteger(w.from)&&Number.isInteger(w.to)&&w.from>=0&&w.from<=w.to&&w.to<=p.frames&&conditions.includes(w.condition)&&typeof w.target==='string'&&w.target===clean(w.target));
   check([w.blend,w.buffer,w.limit,w.damage,w.stop].every(v=>Number.isInteger(v)&&v>=0&&v<=999)&&['All','Head','Body','Legs'].includes(w.mask))
  }
@@ -5552,7 +5599,7 @@ function rigPanel(){
  grid(sel('Roster','r.style',String(o.style),named(Art.styles)),sel('Expression','r.mood',o.mood,['auto','idle','attack','guard','hit','stunned','ko']))+
  sel('Outfit','r.suit',String(o.suit),named(Art.outfits))+
  grid(sel('Face set','r.look',String(o.look),named(Art.looks)),sel('Hair set','r.hair',String(o.hair),named(Art.looks)))+
- section('Visible limbs')+['arm','leg'].map(k=>row(...['F','B'].map(a=>btn('limb-'+k+a,(a==='F'?'Lead ':'Rear ')+k+(o.hidden.includes(k+a)?' off':' ✓'),o.hidden.includes(k+a)?'':'accent')))).join('')+
+ '<label>Locked hurtboxes · opacity<input aria-label="Hurtbox opacity" id="hurtAlpha" type="range" min="0" max="100" value="'+hurtOpacity+'"></label>'+section('Visible limbs')+['arm','leg'].map(k=>row(...['F','B'].map(a=>btn('limb-'+k+a,(a==='F'?'Lead ':'Rear ')+k+(o.hidden.includes(k+a)?' off':' ✓'),o.hidden.includes(k+a)?'':'accent')))).join('')+
  hint('A and B are independent. Press Esc or the shield to return to skeletons. Switching away hides both renders. Body types are preview settings.')+
  row(btn('rigReset','Reset rig'),btn('safe','Skeletons only'))
 }
@@ -5587,7 +5634,7 @@ function arrowAndPrediction(J,z){
  aim=null;
  if(!showHits||!showAngles||tool)return;
  const b=tab==='boxes'&&!playing&&selected();
- for(const a of z)if(a.b!==b)launchIndicator(a,sign(a.b.side));
+ for(const a of z)if(a.b!==b&&!(b&&extendsBox(b)&&visible(b,frame)&&b.side===a.b.side))launchIndicator(a,sign(a.b.side));
  if(!b||!extendsBox(b)||!b.fx||!visible(b,frame))return;
  const {p,q}=zoneArrow(b,J);aim=q;
  const a=Math.atan2(q.y-p.y,q.x-p.x);
@@ -5612,7 +5659,7 @@ function arrowAndPrediction(J,z){
 }
 function pullArrow(d,p){
  const dx=(p.x-d.src.x)*sign(side)*(mirror?-1:1),dy=d.src.y-p.y;
- d.b.fx.angle=(Math.round(Math.atan2(dy,dx)*deg)+360)%360;
+ d.b.fx.angle=snapped(Math.atan2(dy,dx)*deg);
  d.b.fx.power=clamp(Math.round((Math.hypot(dx,dy)-arrowBase(d.b))/.093),0,1500);
 }
 
@@ -5974,18 +6021,7 @@ function velocityFor(fx,dir,weight,damage){
  const speed=fx.power*(1+fx.growth*.01*damage/200)/weight,a=fx.angle*radians;
  return {x:dir*Math.cos(a)*speed,y:-Math.sin(a)*speed,spin:fx.spin*dir}
 }
-function sampleMove(m,i,f){
- const t=m.tracks[i],n=t.findIndex(k=>k.f>=f);
- let p=n===-1?t.at(-1).p.slice():t[n].p.slice();
- if(n>0&&t[n].f!==f){const a=t[n-1],b=t[n],u=tween(a.e,(f-a.f)/(b.f-a.f));p=p.map((x,k)=>lerp(a.p[k],x,u))}
- const arc=m.arcs[i];
- if(arc.enabled&&f>=arc.start){
-   const t=f<arc.peak?(arc.peak-f)/(arc.peak-arc.start):(f-arc.peak)/(arc.land-arc.peak);
-   p[0]+=arc.travel*clamp((f-arc.start)/(arc.land-arc.start),0,1);
-   p[1]+=arc.height*Math.max(0,1-t*t)
- }
- return p
-}
+function sampleMove(m,i,f,actor=i){return resolvePose(m,i,f,interp(m,i,f),actor)}
 function skel(i,p,x,dir){
  return solveRig(i,p,x,dir)
 }
@@ -6272,7 +6308,7 @@ function bodyTick(s,c,t){
      if(s.pair?.c===c)throwOff(s,s.pair);
      c.x=c.j.pelvis.x;neutral(c);c.cd=3+Math.random()*6;
    }else{
-     c.p=sampleMove(m,0,c.clock);
+     c.p=sampleMove(m,0,c.clock,c.i);
      if(c.blend&&c.clock<c.blend)c.p=blendPose(c.from,c.p,(c.clock+1)/c.blend);
      c.x=c.start+c.dir*c.p[0];
      for(const w of m.windows)if(w.type==='Impact'&&w.from===c.clock&&!c.fired.has(w.id)){
@@ -6291,7 +6327,7 @@ function bodyTick(s,c,t){
  c.clock++;
  if(s.spar)c.dir=Math.sign(t.x-c.x)||c.dir;
  if(ai)computer(s,c,t);
- if(c.act){c.p=sampleMove(c.act,0,0);adjustActor(c,s);return}
+ if(c.act){c.p=sampleMove(c.act,0,0,c.i);adjustActor(c,s);return}
  if(!ai&&!dummy&&s.spar){c.vx=180*(Number(s.buttons.has('Right'))-Number(s.buttons.has('Left')));if(s.buttons.has('Guard'))c.guard=3}
  if(c.guard>0)c.guard--;
  let neutralPose=dummy?dummyPose(s,c):null;
@@ -6412,7 +6448,10 @@ function skeleton(i,j,shadow=false,dir=sign(i)){
    bone(p,k,c,leg?5.7:4.8);bone(k,q,c,leg?5.1:4.3);
    ball(ctx,k,4.2,ink,c,1.8);
    if(leg){
-     const t=j['toe'+letter];bone(q,point(q.x+12*t.x-5*t.y*dir,q.y+12*t.y+5*t.x*dir),c,7);
+     const t=j['toe'+letter],sole=testStyle(i).D.foot;
+     const end=point(q.x+12*t.x-5*t.y*dir,Math.min(-4.5,q.y+12*t.y+5*t.x*dir));
+     if(q.y>=-sole-.02)end.y=-4.5;
+     bone(q,end,c,7);
      ball(ctx,q,3.6,ink,c,2)
    }else{
      ctx.save();ctx.translate(q.x,q.y);ctx.rotate(Math.atan2(q.y-k.y,q.x-k.x));rect(ctx,-6,-5.5,12,11,c,ink,1.3,2);ctx.restore()
@@ -6437,7 +6476,7 @@ function skeleton(i,j,shadow=false,dir=sign(i)){
 }
 function renderBox(a,selectedNow,contact,muted){
  const p=screen(a),w=a.w*scale,h=a.h*scale,c=paints[a.b.role],hurt=a.b.role==='hurt';
- ctx.save();ctx.translate(p.x,p.y);ctx.rotate((mirror?-1:1)*a.angle);ctx.translate(-p.x,-p.y);
+ ctx.save();if(hurt)ctx.globalAlpha*=hurtOpacity/100;ctx.translate(p.x,p.y);ctx.rotate((mirror?-1:1)*a.angle);ctx.translate(-p.x,-p.y);
  if(muted){ctx.setLineDash([4,3]);ctx.globalAlpha=.55}
  const fill=c+(muted?'08':hurt?(selectedNow?'82':contact?'86':'55'):a.b.role==='hit'?'ac':'94');
  const edge=hurt?(selectedNow?'#ffffff':'#e0e3e8ad'):c,sw=selectedNow?2:hurt?1.2:1.7;
@@ -6521,7 +6560,7 @@ function paint(){
    const r=clamp(dist(p,q)/scale,1,300);ball(ctx,p,r*scale,c+'55',c,2);line(ctx,p,q,'white',1.25);label(ctx,'r '+round(r),q.x,q.y-18,'white',12,'center')
   }else {const w=Math.abs(q.x-p.x),h=Math.abs(q.y-p.y);rect(ctx,Math.min(p.x,q.x),Math.min(p.y,q.y),w,h,c+'55',c,1.8,drawForm==='rounded'?Math.min(w,h)/2:0)}
  }
- arrowAndPrediction(J,z);
+ arrowAndPrediction(J,z);poseOverlay(J);paintWheel();
  const hit=hits.find(x=>x.b.b.anchor==='head')||hits[0];
  const ranges=doc.boxes.filter(b=>extendsBox(b)&&b.side===side&&b.enabled);
  const phase=!ranges.length?'':frame<Math.min(...ranges.map(b=>b.from))?'STARTUP':frame>Math.max(...ranges.map(b=>b.to??doc.frames))?'RECOVERY':ranges.some(b=>visible(b,frame))?'ACTIVE':'GAP';
@@ -6553,19 +6592,21 @@ const section=s=>'<div class="section">'+s+'</div>';
 const angles={head:[['Tilt',4]],neck:[['Lean',3]],pelvis:[['Turn',2]],haF:[['Shoulder',5],['Elbow',6]],haB:[['Shoulder',7],['Elbow',8]],anF:[['Hip',9],['Knee',10]],anB:[['Hip',11],['Knee',12]]};
 Object.assign(angles,{elF:angles.haF,elB:angles.haB,knF:angles.anF,knB:angles.anB});
 function angleSlider(title,index,p){
+ const lim=doc.assist.limits&&[6,8,10,12].includes(index),max=lim?(index>8?161.5:163.5):360;
  const n=Math.round(p[index]*deg*10)/10;
- return '<div class="row angle"><label>'+title+'</label><input type="range" min="-360" max="360" step="0.5" aria-label="'+title+' angle" data-slide="'+index+'" value="'+n+'"><input type="number" step="0.1" min="-1440" max="1440" aria-label="'+title+' degrees" data-field="p'+index+'" value="'+n+'"></div>'
+ return '<div class="row angle"><label>'+title+'</label><input type="range" min="'+(lim?0:-360)+'" max="'+max+'" step="0.5" aria-label="'+title+' angle" data-slide="'+index+'" value="'+n+'"><input type="number" step="0.1" min="-1440" max="1440" aria-label="'+title+' degrees" data-field="p'+index+'" value="'+n+'"></div>'
 }
 function posePanel(){
- const k=keyAt(),p=sample(side,frame);
- return '<div class="row between"><strong class="accent">'+(side?'B · Partner':'A · Attacker')+'</strong><span class="mini">'+(k?'Keyframe ':'Auto-key ')+frame+'</span></div>'+
- sel('Joint','joint',joint,joints)+'<div style="height:8px"></div>'+angles[joint].map(([title,i])=>angleSlider(title,i,p)).join('')+
+ const k=keyAt(),p=editablePose();
+ return '<div class="uSplit"><div><div class="row between"><strong class="accent">'+(side?'B · Partner':'A · Attacker')+'</strong><span class="mini">'+(k?'Keyframe ':'Auto-key ')+frame+'</span></div>'+
+ poseTools()+'</div><div><div style="height:8px"></div>'+angles[joint].map(([title,i])=>angleSlider(title,i,p)).join('')+
  grid(num('Forward','p0',p[0],-1600,1600,.5),num('Hip height','p1',p[1],-400,1000,.5))+
- row(btn('floor','Ground feet'),btn('stance','Reset pose'))+
+ row(btn('balance',doc.assist.balance?'Balance ✓':'Balance',doc.assist.balance?'isPinned':''),btn('limits',doc.assist.limits?'Limits ✓':'Limits',doc.assist.limits?'isPinned':''))+
+ zoneSlider('Smooth','smooth',doc.assist.smooth,0,100,1,'#70ebcb')+'</div></div>'+ 
  '<hr>'+section('Keyframe')+grid(num('Frame','retime',frame,0,doc.frames),sel('Blend to next','ease',k?.e||track().filter(k=>k.f<frame).at(-1)?.e||'Smooth',eases))+
  row(btn('copy','Copy pose'),btn('paste','Paste pose','',!clip))+
- row(btn('swap','Swap limbs'),btn('duplicate','Duplicate key'))+
- hint('Editing at a new frame adds a key. Move the hip to translate the body. Select Hips to rotate the whole rig.')+
+ row(btn('stance','Reset pose'),btn('duplicate','Duplicate key'))+
+ hint('Plants start at this frame and pause during jumps. Drag their white timeline bars to retime. Pins override pose changes.')+
  '<hr>'+section('Air path')+row(btn('jumpTab',doc.arcs[side].enabled?'Edit jump arc':'Add jump arc','accent'))
 }
 function spanSummary(){
@@ -6587,29 +6628,29 @@ function zoneSlider(label,key,v,min,max,step=1,color='#deb7ff'){
  return '<label class="zoneSlider" style="--tint:'+color+'">'+label+'<input aria-label="'+label+' slider" data-zone-slide="'+key+'" type="range" min="'+min+'" max="'+hi+'" step="'+step+'" value="'+v+'"><input aria-label="'+label+'" data-field="'+key+'" type="number" min="'+min+'" max="'+max+'" step="'+step+'" value="'+round(v)+'"></label>'
 }
 function boxesPanel(){
- const b=selected(),list=doc.boxes.filter(a=>a.side===side);
- let out=spanSummary()+section((side?'Partner':'Attacker')+' · add a zone')+
- row(...roles.map(r=>btn('draw-'+r,tool===r?'Cancel':'+ '+({hit:'Hit',hurt:'Hurt',grab:'Grab'})[r],tool===r?'armed':r==='hit'?'hot':r==='hurt'?'cool':'gold')))+
+ const b=selected(),list=doc.boxes.filter(a=>a.side===side&&extendsBox(a));
+ let out='<div class="uSplit"><div>'+spanSummary()+section((side?'Partner':'Attacker')+' · add a zone')+
+ row(...['hit','grab'].map(r=>btn('draw-'+r,tool===r?'Cancel':'+ '+({hit:'Hit',hurt:'Hurt',grab:'Grab'})[r],tool===r?'armed':r==='hit'?'hot':r==='hurt'?'cool':'gold')))+
  (tool?'<div class="circleTools">'+btn('mode-circle','Circle',drawForm==='circle'?'accent':'')+btn('mode-rounded','Rounded',drawForm==='rounded'?'accent':'')+btn('mode-rect','Rect',drawForm==='rect'?'accent':'')+'</div>':
- '<div class="circleTools">'+btn('solo',solo?'Solo ✓':'Solo',solo?'accent':'')+btn('restoreZones','Reset hurtboxes')+'</div>')+
+ '<div class="circleTools">'+btn('solo',solo?'Solo ✓':'Solo',solo?'accent':'')+btn('impactNow','Replay impact','accent')+'</div>')+
  (tool?hint(drawForm==='circle'?'Tap for a default circle or drag from center to rim.':'Drag corner to corner.'):'')+
  '<div class="zoneName">'+sel('Selected box','zone',b?.id,Object.fromEntries(list.map((a,i)=>[a.id,(i+1)+' · '+roleName(a.role)+' / '+anchors[a.anchor]+(a.along!=null?' '+Math.round(a.along*100)+'%':'')+(!a.enabled?' (off)':!visible(a,frame)?' (outside)':'')])) )+'</div>';
- if(!b)return out;
+ if(!b)return out+'</div></div>'+hint('Tap a joint in Pose to add a hit or grab. Gray hurtboxes are locked.');
  const offensive=extendsBox(b);
  out+=grid(sel('Shape','b.form',b.form,{rounded:'Rounded',circle:'Circle',rect:'Rectangle'}),b.form==='circle'?sel('Attach to','b.anchor',b.anchor,anchors):sel('Rotation','b.follow',String(b.follow),{true:'With bone',false:'Fixed'}));
  out+=b.form==='circle'?zoneSlider('Radius','radius',b.w/2,1,300,.25,paints[b.role]):grid(num('Width','b.w',b.w,2,600,.5),num('Height','b.h',b.h,2,600,.5));
  if(b.form==='rounded')out+=zoneSlider('Round %','roundness',b.roundness??100,0,100,1,'#d1d7de');
- if(offensive)out+=zoneSlider('Angle °','f.angle',b.fx.angle,0,360)+zoneSlider('Power','f.power',b.fx.power,0,1500);
- out+=grid(num('From frame','b.from',b.from,0,doc.frames),num('Through frame','b.to',b.to??doc.frames,0,doc.frames))+
+ out+='</div><div>';
+ if(offensive)out+=angleControls(b)+row(btn('sweet','+ Sweet spot'),btn('weak','+ Outer zone'));
+ out+='</div></div>'+grid(num('From frame','b.from',b.from,0,doc.frames),num('Through frame','b.to',b.to??doc.frames,0,doc.frames))+
  row(btn('startHere','Start here'),btn('endHere','End here'),btn('entire','All frames'))+
  (offensive?grid(num('Damage','b.damage',b.damage,0,999),sel('Attack level','b.level',b.level,zones)):'')+
  row(btn('boxEnable',b.enabled?'Disable':'Enable'),btn('boxCopy','Copy'),btn('boxDelete','Delete','danger'))+
- grid(sel('Type','b.role',b.role,{hit:'Hitbox',hurt:'Hurtbox',grab:'Grab'}),b.form==='circle'?'':sel('Attach to','b.anchor',b.anchor,anchors))+
+ grid(sel('Type','b.role',b.role,{hit:'Hitbox',grab:'Grab'}),b.form==='circle'?'':sel('Attach to','b.anchor',b.anchor,anchors))+
  (b.along!=null?zoneSlider('Bone %','along',b.along*100,0,100,1,paints[b.role]):'')+
  grid(num('Forward','b.x',b.x,-800,800,.5),num('Down','b.y',b.y,-800,800,.5))+
- fxPanel(b)+row(btn('pinZones','Reuse hurtboxes'))+
- hint('Reset hurtboxes restores rounded limbs and a circular head on both fighters. Reuse hurtboxes applies this layout to new moves.')
- return out
+ fxPanel(b)+hint('Hurtboxes are fixed to the rig. Change visibility with Hurtboxes or adjust opacity in Render.')
+return out
 }
 function movePanel(){
  const a=doc.arcs[side];
@@ -6629,10 +6670,10 @@ hint(doc.response==='Hybrid'?'B follows your keys until release. Add markers in 
 }
 function panel(reset=false){
  const el=$('panel'),scroll=reset?0:el.scrollTop;
- if(tab==='boxes'&&!selected())chosen=doc.boxes.find(b=>b.side===side&&b.role!=='hurt')?.id||doc.boxes.find(b=>b.side===side)?.id;
+ if(tab==='boxes'&&!selected())chosen=doc.boxes.find(b=>b.side===side&&b.role!=='hurt')?.id;
  $('pickerMode').value=rigOptions[side].mode;
  el.innerHTML=tab==='rig'?rigPanel():tab==='timing'?timingPanel():tab==='test'?testPanel():tab==='pose'?posePanel():tab==='boxes'?boxesPanel():movePanel();
- el.scrollTop=scroll;
+ el.scrollTop=scroll;hookWheel();
  document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===tab)));
  for(let i of [0,1])press('actor'+i,side===i);
  document.body.style.setProperty('--owner',colors[side]);
@@ -6671,6 +6712,7 @@ function shiftKey(k,n){
  k.f=n;frame=n;track().sort((a,b)=>a.f-b.f);return true
 }
 function setField(key,v){
+ if(key==='smooth'){beforeChange();doc.assist.smooth=v;commit();return}
  pause();
  if(advancedField(key,v))return;
  if(key==='radius'||key==='along'||key==='roundness'){beforeChange();setTune(selected(),key,v);commit();return}
@@ -6682,7 +6724,7 @@ function setField(key,v){
  }
  if(key==='retime'&&!keyAt()){seek(v);return}
  if(key==='frames'&&v<doc.frames){
-   if(doc.windows.some(w=>w.to>v)||doc.tracks.some(t=>t.some(k=>k.f>v))||doc.boxes.some(b=>b.from>v||b.to>v)||doc.arcs.some(a=>a.enabled&&a.land>v)){
+   if(doc.windows.some(w=>w.to>v&&(!pinType(w)||w.to!==doc.frames||w.from>v))||doc.tracks.some(t=>t.some(k=>k.f>v))||doc.boxes.some(b=>b.from>v||b.to>v)||doc.arcs.some(a=>a.enabled&&a.land>v)){
      panel();notice('Move later keys, boxes or landings first.');return
    }
  }
@@ -6690,7 +6732,7 @@ function setField(key,v){
  if(key==='retime'){if(!shiftKey(keyAt(),v))notice('There is already a key on that frame.')}
  else if(key==='ease')put(side,frame,sample(side,frame),v);
  else if(/^p\d+$/.test(key)){
-   const idx=+key.slice(1),p=sample(side,frame);p[idx]=idx>=2?v/deg:v;put(side,frame,p)
+   const idx=+key.slice(1),p=editablePose();p[idx]=idx>=2?v/deg:v;put(side,frame,p)
  }else if(key.startsWith('b.')){
    const b=selected(),n=key.slice(2);if(!b)return;
    b[n]=n==='follow'?v==='true':v;
@@ -6705,6 +6747,7 @@ function setField(key,v){
    if(n==='role'){if(v==='hurt')showHurt=true;else showHits=true}
  }else if(key.startsWith('a.')){doc.arcs[side][key.slice(2)]=v;fit(true)}
  else{
+   if(key==='frames')for(const w of doc.windows)if(pinType(w)&&w.to===doc.frames)w.to=v;
    doc[key]=v;
    if(key==='frames'){
      frame=Math.min(frame,v);doc.release=Math.min(doc.release,v);
@@ -6726,11 +6769,11 @@ function action(id){
    tab='move';if(!doc.arcs[side].enabled){beforeChange();doc.arcs[side].enabled=true;fit(true);commit(true)}else panel(true);
    $('panel').scrollTop=$('airSettings').offsetTop-$('panel').offsetTop;draw();return
  }
- if(id==='copy'){clip=sample(side,frame);panel();notice('Pose copied. Choose a frame or the other fighter.');return}
+ if(id==='copy'){clip=editablePose();panel();notice('Pose copied. Choose a frame or the other fighter.');return}
  if(id==='remove'&&(!keyAt()||track().length<=1))return;
  if(id==='duplicate'&&frame===doc.frames&&doc.frames===600){notice('End of timeline.');return}
  beforeChange();
- if(id==='addKey')put(side,frame,sample(side,frame));
+ if(id==='addKey')put(side,frame,editablePose());
  if(id==='remove')doc.tracks[side]=track().filter(k=>k.f!==frame);
  if(id==='paste'&&clip)put(side,frame,clip);
  if(id==='duplicate'){
@@ -6740,11 +6783,8 @@ function action(id){
  }
  if(id==='air'){doc.arcs[side].enabled=!doc.arcs[side].enabled;fit(true)}
  if(id==='stance')put(side,frame,base);
- if(id==='floor'){
-   const p=sample(side,frame),j=solve(side,p);p[1]+=Math.max(j.anF.y,j.anB.y)+rig.D.foot;put(side,frame,p)
- }
  if(id==='swap'){
-   const p=sample(side,frame);for(const k of [5,6,9,10])[p[k],p[k+2]]=[p[k+2],p[k]];put(side,frame,p)
+   const p=editablePose();for(const k of [5,6,9,10])[p[k],p[k+2]]=[p[k+2],p[k]];put(side,frame,p)
  }
  if(b){
    if(id==='startHere'){b.from=frame;if(b.to!=null)b.to=Math.max(frame,b.to)}
@@ -6765,7 +6805,7 @@ const hiddenLanes=new Set();
 function trackMenu(){
  dialog('Timeline lanes','<p>Swipe vertically to scroll tracks. Pinch to zoom in time, or drag the slider to scroll sideways.</p><div class="grid">'+Object.keys(trackInfo).map(k=>btn('lane-'+k,(tracksActive().includes(k)?'✓ ':'')+k)).join('')+'</div>'+row(btn('lane-show','Show all'),btn('lane-hide','Collapse'),btn('lane-done','Done','primary')))
 }
-const tracksActive=()=>['A','B','Hit','Grab',...(extraTracks?Object.keys(trackInfo).filter(k=>!hiddenLanes.has(k)&&(openTracks.has(k)||k==='Release'&&doc.response==='Hybrid'||doc.windows.some(w=>w.type===k))):[])];
+const tracksActive=()=>['A','B','Phases','Hit','Grab',...(extraTracks?Object.keys(trackInfo).filter(k=>!hiddenLanes.has(k)&&(openTracks.has(k)||k==='Release'&&doc.response==='Hybrid'||doc.windows.some(w=>w.type===k))):[])];
 function keepFrame(){
  const span=doc.frames/zoomTime;
  if(frame<windowPan||frame>windowPan+span)windowPan=clamp(frame-span/2,0,doc.frames-span)
@@ -6776,14 +6816,14 @@ function scaleTimeline(z,center=frame){
  timeline()
 }
 function spans(lane){
- if(lane==='Hit'||lane==='Grab')return doc.boxes.filter(b=>b.role===(lane==='Hit'?'hit':'grab')||(tab==='boxes'&&b.role==='hurt'&&chosen===b.id&&lane==='Hit')).sort((a,b)=>Number(a.id===chosen)-Number(b.id===chosen));
- return doc.windows.filter(w=>w.type===lane).sort((a,b)=>Number(a.id===windowId)-Number(b.id===windowId))
+ if(lane==='Hit'||lane==='Grab')return doc.boxes.filter(b=>b.role===(lane==='Hit'?'hit':'grab')).sort((a,b)=>Number(a.id===chosen)-Number(b.id===chosen));
+ return doc.windows.filter(w=>w.type===lane&&(!pinType(w)||w.side===side)).sort((a,b)=>Number(a.id===windowId)-Number(b.id===windowId))
 }
 function timeline(){
  if(!TW)return;
  const tracks=tracksActive(),small=TW<590;
  tStart=small?66:104;tEnd=TW-13;
- tRow=Math.max(22,Math.min(34,($('tracks').clientHeight-24)/tracks.length));
+ tRow=Math.max(26,Math.min(34,($('tracks').clientHeight-24)/tracks.length));
  $('trackScroll').disabled=zoomTime<=1;
  $('trackScroll').value=zoomTime>1?1000*windowPan/(doc.frames-doc.frames/zoomTime):0;
  const h=Math.ceil(23+tRow*tracks.length);
@@ -6794,8 +6834,8 @@ function timeline(){
  for(const [i,lane] of tracks.entries()){
    const y=21+tRow*i;
    rect(tl,1,y,TW-2,tRow-2,i===side?'#222f39':'#1b232e',null,0,4);
-   const title=['A   Pose','B   Pose','Hitbox','Grab'][i]||lane;
-   label(tl,small?title.replace('Invulnerable','Invuln').replace('   Pose',' pose'):title,8,y+tRow*.5,colors[i]||trackInfo[lane]||(lane==='Hit'?paints.hit:paints.grab),small?10:11)
+   const title=['A   Pose','B   Pose','Phases','Hitbox','Grab'][i]||({Front:small?'Lead':'Lead foot',Rear:small?'Rear':'Rear foot'})[lane]||lane;
+   label(tl,small?title.replace('Invulnerable','Invuln').replace('   Pose',' pose'):title,8,y+tRow*.5,colors[i]||(lane==='Phases'?'#aec4d7':trackInfo[lane])||(lane==='Hit'?paints.hit:paints.grab),small?10:11)
  }
  tl.save();tl.beginPath();tl.rect(tStart-9,0,TW,TH);tl.clip();
  for(let f=Math.ceil(min/step)*step;f<=max;f+=step){
@@ -6805,20 +6845,21 @@ function timeline(){
    const y=20+tRow*(i+.5),x=toX(k.f),s=k.f===frame&&i===side?5:3.75;
    tl.save();tl.translate(x,y);tl.rotate(Math.PI/4);rect(tl,-s,-s,s*2,s*2,k.f===frame?'#fff':colors[i],'#0c1016',1,1);tl.restore()
  }
- for(let i=2;i<tracks.length;i++){
+ drawPhases();
+ for(let i=3;i<tracks.length;i++){
    const y=21+tRow*i;
    for(const b of spans(tracks[i])){
      const x=toX(b.from),end=toX(b.to??doc.frames),width=Math.max(6,end-x),col=paints[b.role]||trackInfo[b.type];
      rect(tl,x-(b.to===b.from?3:0),y+3,width,tRow-8,col+(b.enabled===false?'26':'55'),b.id===chosen&&tab==='boxes'||b.id===windowId&&tab==='timing'?'white':col,1,3);
      if(width>16)for(const tx of [x+3,end-3])line(tl,point(tx,y+6),point(tx,y+tRow-8),col,1.4);
-     if(width>70)label(tl,b.type?buttonsOf(b.type)?b.condition:b.type:anchors[b.anchor],x+8,y+tRow/2,col,10)
+     if(width>70)label(tl,b.type?pinType(b)?anchors[b.joint]:buttonsOf(b.type)?b.condition:b.type:anchors[b.anchor],x+8,y+tRow/2,col,10)
    }
  }
  if(doc.response==='Hybrid'&&!doc.windows.some(w=>w.type==='Release')&&tracks.includes('Release')){
   const x=toX(doc.release),y=21+tracks.indexOf('Release')*tRow;
   rect(tl,x-3,y+3,6,tRow-8,'#ffae64')
  }
- for(const h of marks)ball(tl,point(toX(h.frame),20+tRow*3),2.6,'#ffcc70');
+ for(const h of marks)ball(tl,point(toX(h.frame),20+tRow*4),2.6,'#ffcc70');
  const a=doc.arcs[side];if(a.enabled)for(const k of [a.start,a.peak,a.land])ball(tl,point(toX(k),18),3,'#ffda8c');
  const x=toX(frame);line(tl,point(x,13),point(x,TH),'#fff',1.35);rect(tl,x-4,10,8,8,'#fff',null,0,2);tl.restore();
  label(tl,zoomTime===1?'60 FPS':zoomTime.toFixed(1)+'×',8,9,'#8192aa',10);
@@ -6866,7 +6907,9 @@ function tlDown(e){
    if(k&&Math.abs(toX(k.f)-p.x)<(e.pointerType==='touch'?10:7)){
     frame=k.f;Object.assign(tDrag,{type:'key',k});panel();draw();return
    }
- }else if(index>1&&lane){
+ }else if(lane==='Phases'){
+   if(phaseDown(p,f))return
+ }else if(index>2&&lane){
    const b=spans(lane).reverse().find(b=>p.x>=toX(b.from)-5&&p.x<=toX(b.to??doc.frames)+5);
    if(b){
     side=b.side;tool='';frame=clamp(f,b.from,b.to??doc.frames);
@@ -6875,8 +6918,8 @@ function tlDown(e){
     Object.assign(tDrag,{type:'span',b,start:b.from,end:z,mode});panel(true);draw();return
    }
    if(lane==='Release'&&doc.response==='Hybrid'&&!doc.windows.some(w=>w.type===lane)&&Math.abs(f-doc.release)<2){tDrag.type='release';return}
-   if(p.x<tStart-8){tDrag=null;if(index>3)timing(lane);else{changeTab('boxes');action('draw-'+(index===2?'hit':'grab'))}return}
-   if(index>3){
+   if(p.x<tStart-8){tDrag=null;if(index>4)timing(lane);else{changeTab('boxes');action('draw-'+(index===3?'hit':'grab'))}return}
+   if(index>4){
      pressTimer=setTimeout(()=>{if(tDrag&&!tDrag.moved){timing(lane);tDrag=null}},480)
    }
  }
@@ -6897,6 +6940,7 @@ function tlMove(e){
    if(d.mode==='start')d.b.from=Math.min(n,d.end);
    else if(d.mode==='end')d.b.to=Math.max(n,d.start);
    else{const dx=clamp(n-d.frame,-d.start,doc.frames-d.end);d.b.from=d.start+dx;d.b.to=d.end+dx}
+   if(d.b.type==='Release')doc.release=d.b.from;
    frame=clamp(n,d.b.from,d.b.to??doc.frames)
  }else frame=n;
  draw()
@@ -6918,7 +6962,7 @@ function resetJoint(){
  put(side,frame,p);commit()
 }
 function quickActions(){
- dialog('Frame '+frame,row(btn('quickKey','Add key'),btn('copy','Copy pose'),btn('paste','Paste pose','',!clip))+
+ dialog(anchors[joint]+' · Frame '+frame,row(btn('quickHit','+ Hit'),btn('quickGrab','+ Grab'),pinButton(joint,'Pin'))+row(btn('quickKey','Add key'),btn('copy','Copy pose'),btn('paste','Paste pose','',!clip))+
  row(btn('resetJoint','Reset joint'),btn('remove','Delete key','',!keyAt()||track().length<=1))+
  row(btn('span-Punch','Punch cancel'),btn('span-Kick','Kick cancel'),btn('span-Release','Release')))
 }
@@ -6955,7 +6999,8 @@ function timingPanel(){
    out+=sel('Route to','w.target',w.target,dest)+grid(sel('On','w.condition',w.condition,conditions),num('Buffer (f)','w.buffer',w.buffer,0,15))+
     grid(num('Blend (f)','w.blend',w.blend,0,10),num('Repeat limit','w.limit',w.limit,1,20))+
     hint('Use '+w.type+' within the window in Sparring. Combo tree tests the full branch.')
- }else if(w.type==='Invulnerable')out+=grid(sel('Fighter','w.side',String(w.side),{0:'A',1:'B'}),sel('Protect','w.mask',w.mask,['All','Head','Body','Legs']));
+ }else if(pinType(w))out+=hint('Pinned · '+anchors[w.joint]+' on fighter '+(w.side?'B':'A'))+grid(num('Anchor X','w.x',w.x,-1600,1600,.5),w.type==='Pin'?num('Anchor Y','w.y',w.y,-1200,1200,.5):hint('Height follows floor'));
+ else if(w.type==='Invulnerable')out+=grid(sel('Fighter','w.side',String(w.side),{0:'A',1:'B'}),sel('Protect','w.mask',w.mask,['All','Head','Body','Legs']));
  else if(w.type==='Impact')out+=grid(num('Damage','w.damage',w.damage,0,250),num('Hit stop','w.stop',w.stop,0,30))+hint('A scripted impact applies at this frame independently of hitboxes.');
  else out+=hint('Hybrid releases the partner at the next release marker after a successful grip. Without markers it uses the move release frame.');
  return out+row(btn('windowGo','Go to frame'),btn('windowDelete','Remove','danger'))
@@ -6998,6 +7043,7 @@ function advancedField(k,v){
  return false
 }
 function extraAction(k){
+ if(editorActions(k))return true;
  if(k.startsWith('frameTo-')){
    const f=+k.slice(8),b=doc.boxes.find(a=>a.side===side&&extendsBox(a)&&visible(a,f));
    if(b)chosen=b.id;
@@ -7012,11 +7058,6 @@ function extraAction(k){
  }
  const actions={
   resetJoint,quickKey:()=>action('addKey'),safe:safeView,
-  pinZones,restoreZones:()=>{const kept=doc.boxes.filter(extendsBox),body=addArms({boxes:[...defaults(0),...defaults(1)]}).boxes;
-    if(kept.length+body.length>256){notice('Make space for '+body.length+' hurtboxes first.');return}
-    beforeChange();const old=selected();doc.boxes=kept.concat(body);
-    if(!old||!extendsBox(old))chosen=body.find(b=>b.side===side&&b.anchor===old?.anchor)?.id||body.find(b=>b.side===side)?.id;
-    tool='';showHurt=true;commit();notice('Both fighters now use gray rounded hurtboxes. Undo restores the previous layout.')},
   rigReset:()=>{Object.assign(rigOptions[side],{build:7,style:side?5:2,mode:'Skeleton',alpha:100,overlay:false,hidden:[],mood:'auto',suit:side?5:1,look:0,hair:0});refresh()},
   freeze:()=>{freezeArt=!freezeArt;panel();draw()},bonesOver:()=>{rigOptions[side].overlay=!rigOptions[side].overlay;panel();draw()},
   gripMode:()=>{beforeChange();const f=selected().fx;f.followGrip=!f.followGrip;commit()},
@@ -7054,7 +7095,7 @@ $('testEvents').onclick=e=>{const b=e.target.closest('button');if(b)replayAt(+b.
 let tape=[],head=0,battle=null,battlePlaying=false,lastBattle=0,carry=0,chosenPlan=[],viewAnchor=null,prevZoom=0;
 function stopBattle(){battlePlaying=false;$('runBattle').textContent='Play'}
 function switchWorkspace(k){
- pause();stopBattle();workspace=k;tool='';const testing=k==='spar'||k==='simulate';
+ pause();stopBattle();workspace=k;tool='';$('handTools').hidden=true;const testing=k==='spar'||k==='simulate';
  $('routeGraph').hidden=k!=='routes';$('dock').hidden=testing;$('battlePanel').hidden=!testing;
  $('viewTop').hidden=testing;$('guide').hidden=testing;$('heightHandle').hidden=k==='routes';
  document.querySelectorAll('[data-work]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.work===k)));
@@ -7192,7 +7233,7 @@ function poseDrag(d,pointerPos){
      let aim=v.angle+p[2];
      if(end){
        const reach=clamp(v.n,Math.abs(L1-L2)+.01,L1+L2);
-       const direction=(p[j+1]<-.01?-1:1)*(leg?-1:1);
+       const direction=(!doc.assist.limits&&p[j+1]<-.01?-1:1)*(leg?-1:1);
        const bend=direction*Math.acos(clamp((reach*reach-L1*L1-L2*L2)/(2*L1*L2),-1,1));
        aim-=Math.atan2(L2*Math.sin(bend),L1+L2*Math.cos(bend));
        p[j+1]=bend*(leg?-1:1)
@@ -7200,6 +7241,7 @@ function poseDrag(d,pointerPos){
      p[j]=unwrap(aim,p[j])
    }
  }
+ if(doc.assist.limits)limitBends(p);
  put(i,frame,p.map((v,n)=>round(clamp(v,n===0?-1600:n===1?-400:-8*tau,n===0?1600:n===1?1000:8*tau))))
 }
 function nearest(at,js,sideOnly=false){
@@ -7227,7 +7269,7 @@ cv.onpointerdown=e=>{
    const d=s&&rotate(extentPin(s),s.angle*(mirror?-1:1));
    const corner=s&&(s.round?radiusPin(s):point(sx(s.x)+d.x,sy(s.y)+d.y));
    const resize=corner&&dist(corner,at)<(e.pointerType==='touch'?16:10)&&dist(screen(s),at)>Math.min(9,dist(screen(s),corner)*.48);
-   let zone=resize?s:activeAreas(frame,J).filter(a=>(!solo||a.b.side===side)&&(a.b.role==='hurt'?showHurt:showHits)&&hitArea(a,at,4)).sort((a,b)=>{
+   let zone=resize?s:activeAreas(frame,J).filter(a=>(!solo||a.b.side===side)&&extendsBox(a.b)&&showHits&&hitArea(a,at,4)).sort((a,b)=>{
     const score=x=>(x.b.id===chosen?-3:0)+(x.b.side===side?0:3)+(extendsBox(x.b)?-4:0)+dist(screen(x),at);
     return score(a)-score(b)
    })[0];
@@ -7237,8 +7279,9 @@ cv.onpointerdown=e=>{
    }
  }else if(tab==='pose'){
    const near=nearest(at,J);
+   if(tryRing(at,near))return;
    if(near.d<Math.max(12,scale*6,e.pointerType==='touch'?21:11)){
-     side=near.i;joint=near.key;Object.assign(drag,{type:'joint',key:joint,i:side,J:J[side],pose:sample(side,frame)});panel();draw();
+     side=near.i;joint=near.key;Object.assign(drag,{type:'joint',key:joint,i:side,J:J[side],pose:editablePose()});panel();draw();
      pressTimer=setTimeout(()=>{if(drag&&!drag.moved){drag=null;quickActions()}},570)
    }
  }
@@ -7246,11 +7289,18 @@ cv.onpointerdown=e=>{
 cv.onpointermove=e=>{
  if(touchMove(e,cv)||!drag||e.pointerId!==drag.pid)return;
  const p=pointer(e,cv),d=drag,dx=p.x-d.from.x,dy=p.y-d.from.y;
- if(!d.moved&&dist(p,d.from)<2)return;
+ if(!d.moved&&dist(p,d.from)<(e.pointerType==='touch'?5:2))return;
+ clearTimeout(pressTimer);
  if(!d.moved&&!['pan','draw'].includes(d.type))beforeChange();d.moved=true;
  if(d.type==='pan'){pan=point(d.pan.x+dx,d.pan.y+dy)}
  if(d.type==='arrow')pullArrow(d,p);
- if(d.type==='joint')poseDrag(d,p);
+ if(d.type==='rotate')spinJoint(d,p);
+ if(d.type==='joint'){
+   const pin=getPin(doc,side,frame,joint),ar=doc.arcs[side];
+   if(pin&&!(pin.type!=='Pin'&&ar.enabled&&frame>ar.start&&frame<ar.land)){
+    if(!d.warn){notice('Pinned · use Unpin to move '+anchors[joint].toLowerCase());d.warn=true}
+   }else poseDrag(d,p)
+ }
  if(d.type==='draw')d.to=p;
  if(d.type==='movebox'){
    d.b.x=round(clamp(d.initial.x+dx*sign(side)*(mirror?-1:1)/scale,-800,800));
@@ -7293,6 +7343,7 @@ function endStage(e){
 cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=endStage;
 $('panel').addEventListener('click',e=>{const b=e.target.closest('button');if(b?.dataset.act)action(b.dataset.act)});
 function setTune(b,k,v){
+ if(k==='smooth'){doc.assist.smooth=v;return}
  if(k==='radius')b.w=b.h=round(v*2);
  else if(k==='along')b.along=v/100;
  else if(k==='roundness')b.roundness=v;
@@ -7306,13 +7357,14 @@ function syncTune(b){
 }
 $('panel').addEventListener('input',e=>{
  const el=e.target;
+ if(el.id==='hurtAlpha'){hurtOpacity=+el.value;paint();return}
  if(el.dataset.zoneSlide){
    if(!slider){beforeChange();slider=el}
    setTune(selected(),el.dataset.zoneSlide,+el.value);el.nextElementSibling.value=el.value;draw();return
  }
  if(el.dataset.slide!=null){
    if(!slider){beforeChange();slider=el}
-   const n=+el.dataset.slide,p=sample(side,frame);
+   const n=+el.dataset.slide,p=editablePose();
    p[n]=+el.value/deg;put(side,frame,p);el.nextElementSibling.value=el.value;draw()
  }
 });
@@ -7337,6 +7389,7 @@ function play(){
  tool='';playing=true;playFrame=frame;playTime=performance.now();$('play').innerHTML=icon('pause');draw()
 }
 function animate(t){
+ previewTick(t);
  if(workspace==='spar'||workspace==='simulate'){tickBattle(t-lastBattle);lastBattle=t;requestAnimationFrame(animate);return}
  if(playing){
   const next=playFrame+Math.floor(Math.max(0,t-playTime)*.06*+$('speed').value);
@@ -7382,7 +7435,7 @@ function saveMove(duplicate=false){
  }catch{notice('Browser storage is full or unavailable. Use Export.');return false}
 }
 function openDoc(p,f=0){
- switchWorkspace('edit');zoomTime=1;windowPan=0;doc=extend(p);frame=clamp(f,0,p.frames);side=0;tool='';joint='haF';chosen=p.boxes.find(b=>b.side===0&&b.role!=='hurt')?.id;tab=chosen?'boxes':'pose';solo=false;
+ switchWorkspace('edit');zoomTime=1;windowPan=0;doc=extend(p);frame=clamp(f,0,p.frames);side=0;tool='';joint='haF';chosen=p.boxes.find(b=>b.side===0&&b.role!=='hurt')?.id;tab='pose';solo=false;
  historyFwd=[];historyBack=[];dirty=!shelf[p.id];showHurt=showHits=true;mirror=ghost=false;
  refresh(true);fit(true);saveDraft()
 }
@@ -7437,7 +7490,7 @@ function showTemplates(){
  templates.map((m,i)=>'<div class="item"><button class="open" data-sample="'+i+'"><span>'+String(i+1).padStart(2,'0')+'  '+esc(m.name)+'</span><small>'+m.kind+'</small></button></div>').join(''))
 }
 function help(){
- dialog('Move Studio · 2.0T','<p><b>Box controls</b> Choose + Hit, + Hurt or + Grab, then draw a shape. Drag circles from the center and rectangles from corner to corner. Round % at 100 gives a capsule with semicircular ends. Pull the white handle to resize, the purple arrow for angle and power. Gray zones receive hits, red zones deal damage and amber zones grab. Gold outlines mark overlaps. Solo hides the other fighter for inspection.</p><p><b>Test a move</b> Simulate previews contact and follow-through. Sparring supports hands-on tests or CPU duels. Use the Test tab to select the opponent. Tap Test in a fight or press T.</p><p><b>Boxes</b> Drag the purple arrow to set the launch vector. For throws use Hybrid in Move, a grab box, partner keys and a release marker. Timing adds cancels, immunity and events. Combo tree runs a selected route.</p><p><b>Touch</b> Pinch the stage or timeline to zoom. Long press a joint for actions, double tap to reset. Render changes only the selected fighter. Esc switches both to skeletons.</p><p><b>1 · Start</b> Use + for a blank move or Library for a template. Both fighters have head and body hurtboxes.</p>'+
+ dialog('Move Studio · 2.0U','<p><b>2.0U projects</b> Use Library → Import JSON for older moves. Imported hurtboxes are rebuilt from the skeleton. Attack and grab boxes stay editable. Keep an exported copy of the original if you need its old hurtbox layout.</p><p><b>Foot planting</b> Use Lead or Rear to fix a foot from this frame onward. Edit range selects its timeline bar. Unpin at a later frame to release it. Jumps suspend the plants until landing. Air poses use the Jump arc.</p><p><b>Touch tools</b> Select a joint to add a hitbox or grab. Turn the dotted ring to rotate. Two fingers pan and pinch. Tap with two fingers to undo or three to redo. Impact plays the lead-in to a hit. Preview loops the current animation.</p>'+'<p><b>Box controls</b> Choose + Hit, + Hurt or + Grab, then draw a shape. Drag circles from the center and rectangles from corner to corner. Round % at 100 gives a capsule with semicircular ends. Pull the white handle to resize, the purple arrow for angle and power. Gray zones receive hits, red zones deal damage and amber zones grab. Gold outlines mark overlaps. Solo hides the other fighter for inspection.</p><p><b>Test a move</b> Simulate previews contact and follow-through. Sparring supports hands-on tests or CPU duels. Use the Test tab to select the opponent. Tap Test in a fight or press T.</p><p><b>Boxes</b> Drag the purple arrow to set the launch vector. For throws use Hybrid in Move, a grab box, partner keys and a release marker. Timing adds cancels, immunity and events. Combo tree runs a selected route.</p><p><b>Touch</b> Pinch the stage or timeline to zoom. Long press a joint for actions, double tap to reset. Render changes only the selected fighter. Esc switches both to skeletons.</p><p><b>1 · Start</b> Use + for a blank move or Library for a template. Both fighters have head and body hurtboxes.</p>'+
  '<p><b>2 · Pose</b> Scrub the ruler to a frame. Drag a hand or foot to bend its chain, or a knee or elbow to rotate it. Drag the hips to translate, the shoulders to lean or the head to tilt. Each edit creates a key. Use the joint menu for overlapping joints. Hips → Turn rotates the full rig.</p>'+
  '<p><b>3 · Time</b> Drag a diamond or change Frame to retime a key. Blend affects the transition out of that key. Copy and paste poses between frames or fighters. Drag empty stage space to pan. Fit shows the whole move.</p>'+
  '<p><b>4 · Boxes</b> Red is attack, gray is vulnerable, amber is grab. Startup counts frames before the first active frame. Active sums the attack windows. Recovery begins after the last one. Tap + Hit then drag a shape. Edit its attachment, size and timing below. Drag the edges of a box span to retime it. The target button jumps to the next overlap. A head circle follows each head.</p>'+
@@ -7448,6 +7501,7 @@ function help(){
 $('dialogBody').onclick=e=>{
  const el=e.target.closest('button');if(!el)return;
  const d=el.dataset;
+ if(d.act==='quickHit'||d.act==='quickGrab'||d.act?.startsWith('pin-')){$('modal').close();action(d.act);return}
  if(d.act?.startsWith('lane-')){
    const k=d.act.slice(5);
    if(k==='done'){$('modal').close();return}
@@ -7472,6 +7526,7 @@ $('dialogBody').onclick=e=>{
  if(d.act==='create'){
    const n=clamp(Math.round(+$('endF').value||60),6,600),kind=$('newKind').value;
    const p=defaultZones(project($('newName').value.trim()||'Untitled',kind,n));if(kind==='Throw'){p.gap=52;p.release=Math.round(n*.65);p.up=285;p.force=254}
+   if(!['Throw','Reaction','Movement'].includes(kind))initialFeet(p,0,kind==='Kick'?['anB']:['anF','anB']);
    switchDoc(p);if(kind==='Aerial')changeTab('move')
  }
  if(d.act==='import'){$('file').value='';$('file').click()}
@@ -7612,6 +7667,473 @@ function obscure(){if(battle)battle.buttons.clear();hideMode()}
 addEventListener('blur',obscure);addEventListener('pagehide',obscure);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)obscure()});
 
-doc=defaultZones(doc);restore();extend(doc);switchWorkspace('edit');refresh(true);size();fit(true);
+
+// Pose constraints use signed local stage coordinates before mirroring and jump travel.
+const canonicalBodies=new WeakSet();
+function lockedBody(m){
+ if(canonicalBodies.has(m))return;
+ const preset=addArms({boxes:[...defaults(0),...defaults(1)]}).boxes;
+ const attacks=m.boxes.filter(extendsBox);
+ for(const b of preset){b.id='body-'+b.side+'-'+b.anchor;if(attacks.some(x=>x.id===b.id))b.id=id()}
+ m.boxes=attacks.concat(preset);canonicalBodies.add(m)
+}
+const pinType=w=>['Front','Rear','Pin'].includes(w.type);
+const plantLane=k=>k==='anF'?'Front':k==='anB'?'Rear':'Pin';
+const inFrame=(w,i,f)=>w.side===i&&w.from<=f&&w.to>=f;
+const getPin=(m,i,f,k)=>m.windows.findLast(w=>pinType(w)&&w.joint===k&&inFrame(w,i,f));
+function easeU(m,kind,t){
+ const u=tween(kind,t);return kind==='Hold'?u:lerp(u,u*u*(3-2*u),(m.assist?.smooth||0)/100)
+}
+const boundedJoints=[[6,2.86],[8,2.86],[10,2.82],[12,2.82]];
+function limitBends(p){
+ for(const [j,max] of boundedJoints)p[j]=clamp(p[j],0,max);
+ p[4]=clamp(p[4],-1.24,1.24);return p
+}
+function linkTip(from,len,angle){return point(from.x+len*Math.sin(angle),from.y+len*Math.cos(angle))}
+function chainPose(p,d,key){
+ const pel=point(p[0],-p[1]),sh=linkTip(pel,d.torso,Math.PI-p[2]-p[3]);
+ if(key==='pelvis')return pel;
+ if(key==='neck')return sh;
+ if(key==='head')return linkTip(sh,d.headDist,Math.PI-p[2]-p[3]-p[4]);
+ const leg=/^(an|kn)/.test(key),n=(leg?9:5)+(key.endsWith('B')?2:0);
+ const a=p[n]-p[2],mid=linkTip(leg?pel:sh,leg?d.thigh:d.uarm,a);
+ return /^(el|kn)/.test(key)?mid:linkTip(mid,leg?d.shin:d.farm,a+(leg?-1:1)*p[n+1])
+}
+function reachJoint(p,d,key,target,limited){
+ const leg=/^(an|kn)/.test(key),n=(leg?9:5)+(key.endsWith('B')?2:0);
+ const root=chainPose(p,d,leg?'pelvis':'neck'),x=target.x-root.x,y=target.y-root.y;
+ const lenA=leg?d.thigh:d.uarm,lenB=leg?d.shin:d.farm;
+ let a=Math.atan2(x,y)+p[2];
+ if(/^(an|ha)/.test(key)){
+  const theta=Math.acos(clamp((x*x+y*y-lenA**2-lenB**2)/(2*lenA*lenB),-1,1));
+  p[n+1]=limited?Math.min(theta,leg?2.82:2.86):theta*(p[n+1]<0?-1:1);
+  const bend=p[n+1]*(leg?-1:1);
+  a-=Math.atan2(lenB*Math.sin(bend),lenA+lenB*Math.cos(bend))
+ }
+ p[n]=unwrap(a,p[n])
+}
+function initialFeet(m,i,keys){
+ for(const k of keys){
+  const pos=chainPose(interp(m,i,0),testStyle(i).D,k);
+  m.windows.push({...newWin(plantLane(k),0,m.frames),side:i,joint:k,x:pos.x,y:pos.y});
+ }
+ // Seed editable key heights within the reach of the planted legs.
+ for(const key of m.tracks[i]){
+   const fit=resolvePose(m,i,key.f,key.p,i);
+   if(!m.arcs[i].enabled||key.f<=m.arcs[i].start)key.p=fit
+ }
+}
+function resolvePose(m,i,f,raw,actor=i,issues=null){
+ const p=raw.slice(),d=testStyle(actor).D,opts=m.assist||{},arc=m.arcs[i];
+ const air=arc.enabled&&f>arc.start&&f<arc.land;
+ const locks=new Map();
+ for(const w of m.windows)if(pinType(w)&&inFrame(w,i,f)&&!(air&&w.type!=='Pin'))locks.set(w.joint,point(w.x,w.type==='Pin'?w.y:-d.foot));
+ const report=(k,t)=>{if(issues)issues.push({k,t})};
+ if(issues)for(const [k,n] of boundedJoints)if(p[k]<-.005||p[k]>n+.005)report(({6:'elF',8:'elB',10:'knF',12:'knB'})[k],'Check joint bend');
+ if(opts.limits)limitBends(p);
+ const feet=['anF','anB'],fixed=feet.filter(k=>locks.has(k)),reach=d.thigh+d.shin;
+ // A pinned torso follows the recorded world point. Other pins use joint chains.
+ for(const k of ['head','neck','pelvis'])if(locks.has(k)){
+   const a=chainPose(p,d,k),to=locks.get(k);p[0]+=to.x-a.x;p[1]-=to.y-a.y
+ }
+ if(fixed.length){
+   const xs=fixed.map(k=>locks.get(k).x),l=Math.min(...xs),r=Math.max(...xs);
+   const span=Math.sqrt(Math.max(0,reach*reach-19**2));
+   if(opts.balance&&!locks.has('pelvis')){
+    const lean=Math.sin(p[2]+p[3])*d.torso*.31;
+    p[0]=clamp(p[0],l-10-lean,r+10-lean)
+   }
+   p[0]=r-l>2*span?(l+r)/2:clamp(p[0],r-span,l+span);
+   const far=Math.max(Math.abs(p[0]-l),Math.abs(p[0]-r));
+   const h=d.foot+Math.sqrt(Math.max(0,reach*reach-far*far));
+   if(p[1]>h+.2)report('pelvis','Hip height limited by reach');
+   p[1]=clamp(p[1],d.foot+20,Math.max(d.foot+20,h))
+ }
+ // A pinned knee also constrains its hip, and a pinned elbow can steer the torso.
+ for(const suffix of ['F','B']){
+   const target=locks.get('kn'+suffix);
+   if(!target||locks.has('pelvis')||locks.has('neck')||locks.has('head'))continue;
+   const dx=p[0]-target.x,dy=-p[1]-target.y,len=Math.hypot(dx,dy)||1;
+   const x=target.x+d.thigh*dx/len,y=target.y+d.thigh*dy/len;
+   if(fixed.every(k=>dist({x,y},locks.get(k))<=reach+.001)){p[0]=x;p[1]=-y}
+ }
+ for(const suffix of ['F','B']){
+   const target=locks.get('el'+suffix);
+   if(!target||locks.has('neck')||locks.has('head'))continue;
+   const x=target.x-p[0],y=target.y+p[1],len=Math.hypot(x,y)||.01;
+   const base=Math.atan2(x,-y)-p[2];
+   const spread=Math.acos(clamp((d.torso*d.torso+len*len-d.uarm*d.uarm)/(2*d.torso*len),-1,1));
+   const options=[unwrap(base+spread,p[3]),unwrap(base-spread,p[3])];
+   p[3]=options.sort((a,b)=>Math.abs(a-p[3])-Math.abs(b-p[3]))[0]
+ }
+ for(const k of ['knF','knB','elF','elB','haF','haB','anF','anB']){
+   if(locks.has(k))reachJoint(p,d,k,locks.get(k),opts.limits)
+ }
+
+ if(issues){
+   for(const [k,t] of locks)if(dist(chainPose(p,d,k),t)>.2)report(k,'Pin out of reach');
+   if(!air&&!fixed.length&&feet.every(k=>chainPose(p,d,k).y< -d.foot-2))report('pelvis','Feet off floor');
+ }
+ if(arc.enabled&&f>=arc.start){
+   const t=f<arc.peak?(arc.peak-f)/(arc.peak-arc.start):(f-arc.peak)/(arc.land-arc.peak);
+   p[0]+=arc.travel*clamp((f-arc.start)/(arc.land-arc.start),0,1);p[1]+=arc.height*Math.max(0,1-t*t)
+ }
+ for(const k of feet){
+   const pos=chainPose(p,d,k);
+   if(pos.y>-d.foot+.0001){
+    const kn='kn'+k.at(-1);
+    if(locks.has(kn)&&!locks.has(k)){
+     const knee=chainPose(p,d,kn),n=k==='anF'?9:11;
+     const a=Math.acos(clamp((-d.foot-knee.y)/d.shin,-1,1));
+     const solutions=[a,-a].map(t=>unwrap(p[n]-p[2]-t,p[n+1])).filter(t=>!opts.limits||t>=0&&t<=2.82);
+     if(solutions.length){p[n+1]=solutions.sort((a,b)=>Math.abs(a-p[n+1])-Math.abs(b-p[n+1]))[0];continue}
+    }
+    reachJoint(p,d,k,point(pos.x,-d.foot),opts.limits)
+   }
+ }
+ return p
+}
+function editablePose(i=side,f=frame){
+ const p=animated(i,f),v=arcAt(i,f);p[0]-=v[0];p[1]-=v[1];return p
+}
+function releaseAt(i,k,f=frame){
+ const pin=getPin(doc,i,f,k);if(!pin)return;
+ if(pin.from===f)doc.windows.splice(doc.windows.indexOf(pin),1);
+ else pin.to=f-1
+}
+function togglePins(keys,want){
+ beforeChange();
+ for(const k of keys){
+   const was=getPin(doc,side,frame,k);
+   if(was&&(want===true))continue;
+   const p=editablePose(),t=chainPose(p,testStyle(side).D,k);
+   if(was){
+    put(side,frame,p);releaseAt(side,k);continue
+   }
+   if(want===false)continue;
+   const type=plantLane(k),next=Math.min(doc.frames,...doc.windows.filter(w=>pinType(w)&&w.joint===k&&w.side===side&&w.from>frame).map(w=>w.from-1));
+   const w={...newWin(type,frame,next),joint:k,x:round(t.x),y:round(t.y)};
+   doc.windows.push(w);windowId=w.id;openTracks.add(type);hiddenLanes.delete(type);extraTracks=true
+ }
+ commit();if(want!==false)revealTrack(plantLane(keys.at(-1)))
+}
+
+
+// Starter poses in local facing. The support column chooses the plant(s) retained at this key.
+const starter=[
+ ['Ready','both',base],
+ ['Long guard','both',[0,114,0,.16,-.14,1.08,1.27,.72,1.83,.67,1.04,-.23,.34]],
+ ['Low guard','both',[0,79,0,.36,-.24,1.36,1.26,.7,1.91,1.2,1.72,.49,1.53]],
+ ['Windup','both',[-7,105,0,-.14,.11,-.23,2.12,1.09,1.17,.88,1.16,-.04,.48]],
+ ['Straight','both',[9,109,0,.49,-.36,1.5,.12,.35,1.94,.83,1.11,-.31,.15]],
+ ['Body hook','both',[6,88,0,.58,-.33,1.0,1.14,.14,2.3,1.14,1.6,.37,1.27]],
+ ['Uppercut','both',[5,115,0,-.08,.14,2.24,.64,.38,2.04,.67,.81,-.24,.22]],
+ ['Knee lift','back',[-4,112,0,-.08,.12,.82,1.62,.21,1.82,2.03,2.38,-.04,.43]],
+ ['High kick','back',[0,121,0,-.48,.33,.32,1.46,-.91,.8,2.12,.07,-.2,.21]],
+ ['Low kick','back',[0,110,0,-.18,.08,.86,1.56,-.29,1.1,1.14,.19,-.19,.52]],
+ ['Jump tuck','air',[0,119,0,.29,-.19,1.89,.73,-.72,.82,1.83,2.35,.44,2.04]],
+ ['Air kick','air',[0,112,0,-.44,.38,1.36,1.16,-1.16,.68,1.64,.12,.77,2.28]],
+ ['Landing','both',[0,69,0,.85,-.53,.48,.16,-.91,.48,1.32,1.97,.42,1.76]],
+ ['Recover','both',[-2,101,0,.31,-.23,.81,1.37,.34,1.82,.72,1.11,.08,.87]]
+];
+let limbClip=null,poseMix=100,showRing=true,liveMini=false,hurtOpacity=70,snap15=false;
+function limbStart(k){return /^(an|kn|ha|el)/.test(k)?(/^(an|kn)/.test(k)?9:5)+(k.endsWith('B')?2:0):-1}
+function showPoses(){
+ dialog('Pose library','<p>Apply at frame '+frame+'. Kicks release the lead foot. Air poses use the jump arc. Ground poses plant both feet.</p><label>Blend into pose <output id="mixValue">'+poseMix+'%</output><input type="range" id="mixPose" min="1" max="100" value="'+poseMix+'"></label><div id="starters">'+starter.map(([n],i)=>'<button data-preset="'+i+'"><canvas width="200" height="166"></canvas>'+n+'</button>').join('')+'</div>');
+ $('mixPose').oninput=e=>{$('mixValue').textContent=(poseMix=+e.target.value)+'%'};
+ document.querySelectorAll('[data-preset]').forEach(button=>{
+  const [name,support,p]=starter[+button.dataset.preset];
+  const g=button.querySelector('canvas').getContext('2d'),j=solveRig(side,p,p[0],1);
+  g.translate(88,154);g.scale(.67,.67);miniRig(g,j,'#85e5cb',6);
+  button.onclick=()=>{$('modal').close();beforeChange();
+    const prev=editablePose(),next=p.map((a,i)=>lerp(prev[i],i===0?prev[0]+a:a,poseMix/100));
+    if(support==='back')releaseAt(side,'anF');
+    if(support==='air'){
+      const a=doc.arcs[side];if(!a.enabled){a.enabled=true;frame=a.peak}
+    }
+    put(side,frame,next);
+    if(support!=='air')for(const k of support==='back'?['anB']:['anF','anB']){
+     if(getPin(doc,side,frame,k))continue;
+     const pos=chainPose(next,testStyle(side).D,k);
+     const until=Math.min(doc.frames,...doc.windows.filter(w=>w.side===side&&w.joint===k&&w.from>frame).map(w=>w.from-1));
+     doc.windows.push({...newWin(plantLane(k),frame,until),joint:k,x:round(pos.x),y:round(pos.y)})
+    }
+    commit();fit(true);notice(name+' · F'+frame)
+  }
+ })
+}
+function pinButton(k,title){
+ const active=getPin(doc,side,frame,k);
+ return btn('pin-'+k,(active?'✓ ':'')+title,active?'isPinned':'')
+}
+function poseTools(){
+ const both=['anF','anB'].every(k=>getPin(doc,side,frame,k));
+ const limb=limbStart(joint),o=doc.assist,arc=doc.arcs[side],air=arc.enabled&&frame>arc.start&&frame<arc.land;
+ return '<div class="landing"><div class="row between"><strong>Foot planting</strong><small>'+(air?'Airborne':'F'+frame+' →')+'</small></div>'+
+ row(pinButton('anF','Lead'),pinButton('anB','Rear'),btn('both',both?'Release':'Both'))+
+ row(btn('floor','Align floor'),btn('plants','Edit range'))+'</div>'+
+ row(btn('poseBook','Pose library','accent'),btn('swap','Mirror pose'))+
+ sel('Joint','joint',joint,joints)+
+ '<div class="row pinRow">'+pinButton(joint,'Pin joint')+btn('ring',showRing?'Ring ✓':'Ring')+btn('resetJoint','Reset')+'</div>'+
+ row(btn('copyPart','Copy limb','',limb<0),btn('pastePart','Paste limb','',limb<0||!limbClip||(limb<9)!==limbClip.arm))+
+ '<div id="poseStatus"></div>'
+}
+function editorActions(k){
+ if(k.startsWith('pin-')){togglePins([k.slice(4)]);return true}
+ if(k==='both'){const legs=['anF','anB'];togglePins(legs,!legs.every(x=>getPin(doc,side,frame,x)));return true}
+ if(k==='plants'){
+  const w=doc.windows.find(w=>pinType(w)&&w.side===side&&w.joint===joint&&inFrame(w,side,frame))||doc.windows.find(w=>pinType(w)&&w.side===side&&inFrame(w,side,frame))||doc.windows.find(w=>pinType(w)&&w.side===side);
+  if(!w){notice('Plant a foot or pin a joint first.');return true}
+  windowId=w.id;hiddenLanes.delete(w.type);extraTracks=true;changeTab('timing');revealTrack(w.type);return true
+ }
+ if(k==='floor'){
+   beforeChange();const p=editablePose(),d=testStyle(side).D;
+   p[1]+=Math.max(chainPose(p,d,'anF').y,chainPose(p,d,'anB').y)+d.foot;
+   for(const key of ['anF','anB']){
+    const pt=chainPose(p,d,key);reachJoint(p,d,key,point(pt.x,-d.foot),doc.assist.limits)
+   }
+   put(side,frame,p);commit();return true
+ }
+ if(k==='poseBook'){showPoses();return true}
+ if(k==='ring'){showRing=!showRing;panel();draw();return true}
+ if(k==='copyPart'||k==='pastePart'){
+   const start=limbStart(joint),p=editablePose();
+   if(start>=0&&k==='copyPart'){limbClip={arm:start<9,values:p.slice(start,start+2)};notice('Limb copied');panel()}
+   else if(start>=0&&limbClip&&limbClip.arm===(start<9)){
+    beforeChange();p.splice(start,2,...limbClip.values);put(side,frame,p);commit()
+   }
+   return true
+ }
+ if(['balance','limits'].includes(k)){beforeChange();doc.assist[k]=!doc.assist[k];commit();return true}
+ if(k==='snap15'){snap15=!snap15;panel();draw();return true}
+ if(k==='impactNow'){quickImpact();return true}
+ if(k==='quickHit'||k==='quickGrab'){attachAttack(k==='quickGrab'?'grab':'hit');return true}
+ if(k==='sweet'||k==='weak'){makeSpot(k==='sweet');return true}
+ return false
+}
+function attachAttack(role){
+ if(doc.boxes.length>=256)return notice('Box limit reached');
+ beforeChange();const b=createBox(side,role,joint,frame,Math.min(doc.frames,frame+4),{form:'circle',w:30,h:30});
+ doc.boxes.push(b);chosen=b.id;tab='boxes';tool='';showHits=showAngles=true;commit(true);
+ $('tracks').scrollTop=0;notice(anchors[joint]+' · F'+frame+'–'+b.to)
+}
+function makeSpot(sweet){
+ const pick=selected();if(!pick||doc.boxes.length>=256)return;
+ const src=doc.boxes.find(b=>b.id===pick.parentZone&&b.role===pick.role&&b.side===pick.side)||pick;
+ beforeChange();const b=copy(src),q=sweet ? .6 : 1.55;b.parentZone=src.id;
+ b.id=id();b.w=clamp(round(src.w*q),2,600);b.h=clamp(round(src.h*q),2,600);
+ b.damage=clamp(Math.round(src.damage*(sweet?1.4:.6)),1,999);
+ b.fx.power=clamp(Math.round(src.fx.power*(sweet?1.18:.73)),0,1500);
+ if(!sweet&&!src.fx.priority)src.fx.priority=1;
+ b.fx.priority=clamp(src.fx.priority+(sweet?1:-1),0,100);
+ doc.boxes.push(b);chosen=b.id;commit(true);notice(sweet?'Inner sweet spot added':'Weaker outer zone added')
+}
+function quickImpact(){
+ const target=selected(),at=target?.from??startPoint(doc);
+ startBattle('simulate');
+ let n=tape.findIndex(f=>f.last?.at===f.t&&f.c[0].clock>=at&&['hit','grab','block','release'].includes(f.last.type));
+ if(n<0)n=tape.findIndex(f=>f.c[0].clock>=at);
+ head=Math.max(0,n-7);carry=0;drawBattle()
+}
+
+
+let ring=null;
+function poseOverlay(js){
+ const el=$('handTools');ring=null;
+ const open=workspace==='edit'&&tab==='pose'&&!playing;
+ el.hidden=!open;if(!open)return;
+ const j=js[side],a=screen(j[joint]),pin=getPin(doc,side,frame,joint);
+ $('jointName').textContent=anchors[joint];
+ $('pinCurrent').textContent=pin?'Unpin':'Pin';
+ $('pinCurrent').setAttribute('aria-pressed',!!pin);
+ el.classList.toggle('other',a.x<W*.35);
+ const arc=doc.arcs[side],air=arc.enabled&&frame>arc.start&&frame<arc.land;
+ for(const w of doc.windows)if(pinType(w)&&inFrame(w,side,frame)){
+   const pos=screen(j[w.joint]),ground=w.type!=='Pin';
+   if(ground&&air)continue;
+   if(ground){
+     const y=sy(0);
+     rect(ctx,pos.x-19,y-2,38,4,'#aaf7e1',null,0,2);
+     line(ctx,pos,point(pos.x,y),'#aaf7e1',1.6)
+   }
+   ball(ctx,pos,8,null,'#fcffff',1.4);ball(ctx,pos,3,'#effffb')
+ }
+ const issues=[];resolvePose(doc,side,frame,sample(side,frame),side,issues);
+ const status=$('poseStatus');
+ if(status){
+  status.classList.toggle('warn',issues.length>0);
+  status.textContent=issues.length?anchors[issues[0].k]+' · '+issues[0].t:air?'Jump arc · plants paused':'Pose within reach';
+ }
+ for(const issue of issues)ball(ctx,screen(j[issue.k]),13,null,'#ffb158',2);
+ if(!showRing||pin&&!(air&&pin.type!=='Pin'))return;
+ const radius=clamp(30*scale,34,49);
+ const angle=drag?.type==='rotate'?drag.pointerAngle:-.72;
+ const q=point(a.x+radius*Math.cos(angle),a.y+radius*Math.sin(angle));
+ ring={p:a,q,r:radius};
+ ctx.save();ctx.setLineDash([3,4]);ball(ctx,a,radius,null,'#c0e9ff89',1.25);ctx.restore();
+ for(let n=0;n<12;n++){
+   const t=n*tau/12,rad=r=>point(a.x+r*Math.cos(t),a.y+r*Math.sin(t));
+   line(ctx,rad(radius-3),rad(radius+1),'#c0e9ffb0',1.25)
+ }
+ ball(ctx,q,8,'#18252e','#c9efff',1.7);ball(ctx,q,3.5,'#93e2fb');
+ if(drag?.type==='rotate')label(ctx,Math.round(drag.delta*deg)+'°',a.x,a.y-radius-10,'#d2f3ff',12,'center')
+}
+function tryRing(at,near){
+ if(!ring||near.d<11&&dist(at,ring.q)>7)return false;
+ if(dist(at,ring.q)>13&&Math.abs(dist(at,ring.p)-ring.r)>6)return false;
+ const key=angles[joint].at(-1)[1],a=Math.atan2(at.y-ring.p.y,at.x-ring.p.x);
+ Object.assign(drag,{type:'rotate',key,center:ring.p,initial:editablePose(),pointerAngle:a,delta:0});
+ return true
+}
+function spinJoint(d,pt){
+ const angle=Math.atan2(pt.y-d.center.y,pt.x-d.center.x);
+ d.delta+=(unwrap(angle,d.pointerAngle)-d.pointerAngle)*sign(side)*(mirror?-1:1);
+ d.pointerAngle=angle;
+ const p=d.initial.slice(),k=d.key;
+ p[k]+=d.delta*(k<5||k===10||k===12?1:-1);
+ put(side,frame,doc.assist.limits?limitBends(p):p)
+}
+function markTouches(el){
+ let state;
+ el.addEventListener('pointerdown',e=>{
+   if(e.pointerType!=='touch')return;
+   if(!state)state={pts:new Map(),since:performance.now(),n:0};
+   state.pts.set(e.pointerId,point(e.clientX,e.clientY));state.n=Math.max(state.n,state.pts.size);
+   if(state.n===2)state.snap={pan,zoom,zoomTime,windowPan}
+ },true);
+ el.addEventListener('pointermove',e=>{
+   const start=state?.pts.get(e.pointerId);if(start&&dist(start,point(e.clientX,e.clientY))>8)state.moved=true
+ },true);
+ function finish(e){
+   if(!state?.pts.has(e.pointerId))return;
+   if(e.type!=='pointerup')state.moved=true;
+   state.pts.delete(e.pointerId);
+   if(!state.pts.size){
+    const end=state;state=null;
+    if([2,3].includes(end.n)&&!end.moved&&performance.now()-end.since<330){
+     ({pan,zoom,zoomTime,windowPan}=end.snap);
+     undo(end.n===2);draw()
+    }
+   }
+ }
+ for(const ev of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(ev,finish)
+}
+
+
+function angleControls(b){
+ return '<div class="wheelBlock"><canvas width="280" height="280" id="wheel" aria-label="Launch angle and power"></canvas><div><strong id="wheelRead"></strong>'+btn('snap15',snap15?'15° snap ✓':'15° snap',snap15?'isPinned':'')+
+ '<small>Drag out for power</small></div></div>'+
+ zoneSlider('Angle °','f.angle',b.fx.angle,0,360)+zoneSlider('Power','f.power',b.fx.power,0,1500)
+}
+function paintWheel(){
+ const c=$('wheel'),b=selected();if(!c||!b?.fx)return;
+ const g=c.getContext('2d'),fx=b.fx,dir=sign(side)*(mirror?-1:1),a=fx.angle/deg,p=point(140,140);
+ const radial=(t,r)=>point(140+r*dir*Math.cos(t),140-r*Math.sin(t));
+ g.clearRect(0,0,280,280);ball(g,p,105,'#161e2c','#5d607d',2);
+ for(const r of [35,70])ball(g,p,r,null,'#394255',1.7);
+ for(let i=0;i<24;i++){
+  const t=i*tau/24;
+  line(g,radial(t,i%6?92:0),radial(t,105),i%6?'#6a778f':'#677591',i%6?2:2.5);
+  if(i%6===0){const q=radial(t,124);label(g,i*15+'',q.x,q.y,'#cdd9ef',16,'center')}
+ }
+ const q=radial(a,105*fx.power/1500);
+ line(g,p,radial(a,105),'#aa78f9aa',3);line(g,p,q,'#e0baff',6);ball(g,q,10,'#debbff','#412957',2);ball(g,p,4,'white');
+ $('wheelRead').textContent=Math.round(fx.angle)+'° · '+Math.round(fx.power)
+}
+function hookWheel(){
+ const c=$('wheel');if(!c)return;let last=null;
+ const move=e=>{
+   if(e.pointerId!==last)return;
+   const r=c.getBoundingClientRect(),b=selected(),x=(e.clientX-r.left-r.width/2)*sign(side)*(mirror?-1:1),y=r.top+r.height/2-e.clientY;
+   const n=dist(point(x,y),point(0,0));
+   if(n>2)b.fx.angle=snapped(Math.atan2(y,x)*deg);
+   b.fx.power=n<2?0:clamp(Math.round(1500*n/(r.width*.375)),0,1500);
+   syncTune(b);draw()
+ };
+ c.onpointerdown=e=>{if(last!=null)return;pause();beforeChange();last=e.pointerId;c.setPointerCapture(last);move(e)};
+ c.onpointermove=move;
+ c.onpointerup=c.onpointercancel=c.onlostpointercapture=e=>{if(last===e.pointerId){last=null;commit()}}
+}
+function snapped(v){const step=snap15?15:1;return (Math.round(v/step)*step+360)%360}
+
+
+function phaseBoxes(){
+ return doc.boxes.filter(b=>extendsBox(b)&&b.enabled&&b.side===side).sort((a,b)=>a.from-b.from)
+}
+function drawPhases(){
+ const list=phaseBoxes(),y=21+tRow*2;
+ if(!list.length){label(tl,'Add a hit or grab to see timing',tStart+6,y+tRow/2,'#8da4be',10);return}
+ const first=list[0].from,last=Math.max(...list.map(b=>b.to??doc.frames));
+ const run=(l,r,title,color)=>{
+  const x=toX(l),z=Math.min(toX(r),toX(doc.frames)+3),w=Math.max(4,z-x-1);
+  rect(tl,x,y+3,w,tRow-7,color+'39',color+'98',1,3);
+  if(w>title.length*6.7+9)label(tl,title,x+w/2,y+tRow/2,color,10,'center')
+ };
+ if(first)run(0,first,'Startup '+first,'#83baff');
+ if(last<doc.frames)run(last+1,doc.frames+1,'Recovery '+(doc.frames-last),'#ffd977');
+ let end=-1;
+ for(const b of list){
+  if(end>=0&&b.from>end+1)run(end+1,b.from,'Gap','#a6b3bf');
+  end=Math.max(end,b.to??doc.frames);
+  run(b.from,(b.to??doc.frames)+1,'Active','#ff7484');
+  for(const f of [b.from,b.to??doc.frames])rect(tl,toX(f)-1.5,y+6,3,tRow-13,'#ffb4c0')
+ }
+}
+function phaseDown(p,f){
+ if(p.x<tStart-8){tDrag=null;changeTab('boxes');return true}
+ const edges=phaseBoxes().flatMap(b=>[['start',b.from],['end',b.to??doc.frames]].map(([mode,n])=>({mode,b,d:Math.abs(p.x-toX(n))}))).sort((a,b)=>a.d-b.d);
+ if(!edges.length||edges[0].d>9)return false;
+ const {b,mode}=edges[0];chosen=b.id;tab='boxes';tool='';frame=clamp(f,b.from,b.to??doc.frames);
+ Object.assign(tDrag,{type:'span',b,start:b.from,end:b.to??doc.frames,mode});panel(true);draw();return true
+}
+
+
+let miniStamp=-100;
+function miniRig(g,j,color,w=5){
+ for(const [a,b] of [['head','neck'],['neck','pelvis'],...Object.values(bones).slice(0,8)])line(g,j[a],j[b],color,w);
+ ball(g,j.head,12,color);
+ for(const k of ['elF','elB','knF','knB','anF','anB','haF','haB'])ball(g,j[k],w*.78,color)
+}
+function previewTick(t){
+ const pane=$('previewCard');
+ pane.hidden=!liveMini||workspace!=='edit';
+ if(pane.hidden||document.hidden||t-miniStamp<32)return;
+ miniStamp=t;
+ const f=Math.floor(t*.03)%(doc.frames+1),g=$('previewCanvas').getContext('2d');
+ g.resetTransform();g.clearRect(0,0,380,234);
+ const j=scene(f),c=cam||{x:0,y:-110,w:300,h:255},s=Math.min(344/c.w,218/c.h);
+ g.translate(190,117);g.scale(s*(mirror?-1:1),s);g.translate(-c.x,-c.y);
+ g.lineCap='round';line(g,point(-4000,0),point(4000,0),'#435267',1/s);
+ for(const i of [1,0])if(!solo||side===i)miniRig(g,j[i],colors[i],5.6);
+ const active=activeAreas(f,j).filter(z=>!solo||side===z.b.side);
+ for(const a of active.filter(a=>extendsBox(a.b))){
+   g.save();g.translate(a.x,a.y);g.rotate(a.angle);rect(g,-a.w/2,-a.h/2,a.w,a.h,paints[a.b.role]+'ac','#fff',1.2,a.radius);g.restore()
+ }
+ $('miniFrame').textContent='F'+f+' / '+doc.frames+(collisions(active).length?'  HIT':'')
+}
+function toggleMini(){
+ liveMini=!liveMini;press('miniToggle',liveMini);miniStamp=-100;previewTick(performance.now())
+}
+
+
+markTouches(cv);markTouches(tc);
+$('handTools').onclick=e=>{const b=e.target.closest('button');if(b)action(b.dataset.spot||('pin-'+joint))};
+$('impactQuick').onclick=quickImpact;
+$('miniToggle').onclick=$('closeMini').onclick=toggleMini;
+const miniPanel=$('previewCard'),grip=$('previewHead');
+let miniDrag=null;
+grip.onpointerdown=e=>{
+ if(e.target.closest('button'))return;
+ grip.setPointerCapture(e.pointerId);miniDrag={x:e.clientX-miniPanel.offsetLeft,y:e.clientY-miniPanel.offsetTop}
+};
+grip.onpointermove=e=>{
+ if(!miniDrag)return;
+ Object.assign(miniPanel.style,{top:clamp(e.clientY-miniDrag.y,0,H-miniPanel.offsetHeight)+'px',left:clamp(e.clientX-miniDrag.x,0,W-miniPanel.offsetWidth)+'px',right:'auto'})
+};
+grip.onpointerup=grip.onpointercancel=grip.onlostpointercapture=()=>miniDrag=null;
+window.addEventListener('resize',()=>{miniPanel.style.cssText=''});
+
+doc=defaultZones(doc);initialFeet(doc,0,['anB']);restore();extend(doc);switchWorkspace('edit');refresh(true);size();fit(true);
 new ResizeObserver(size).observe($('view'));new ResizeObserver(size).observe($('tracks'));requestAnimationFrame(animate);
 </script></body></html>
+
